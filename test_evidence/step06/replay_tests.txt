@@ -1,0 +1,19 @@
+ok 1 - EMA updates on completed duration only
+ok 2 - MAE and MBE sign convention
+ok 3 - PENDING does not reorder; APPROVED does
+ok 4 - cannot start second active call or bypass first in order
+ok 5 - cancelled patient snapshots are excluded from scoring
+ok 6 - no EMA update before CALL_END
+ok 7 - worked example: every forecast, wait and metric by hand
+ok 8 - a call in the same minute as the checkpoint is a wait of zero
+ok 9 - a session with no calls is not scoreable, rather than zero error
+ok 10 - forecasts do not depend on later events
+ok 11 - approval order, no interruption, and new arrivals stay behind
+ok 12 - impossible events are rejected
+ok 13 - the generator gives the same logs every time, and differs by split
+ok 14 - S01-S05 have no priority events; S06 covers every required case
+ok 15 - the frozen held-out logs cover the same cases
+ok 16 - parity: the replay matches the app model on every tuning forecast
+# tests 16
+# pass 16
+# fail 0

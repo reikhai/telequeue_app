@@ -1,0 +1,22 @@
+Pixel (API 36) Android emulator, local Firebase emulators and LiveKit, 22 December 2026.
+App code as after Step 06, alpha 0.1, before the later screen redesign.
+
+Queue and priority flows (the estimate flow then failed in test setup and was rerun below):
+00:00 +0: queue updates live for patient and doctor
+01:53 +1: priority review reorders only after approval
+03:50 +2: estimates adapt after a completed call
+
+prediction_test
+00:00 +0: estimates adapt after a completed call
+00:43 +1: (tearDownAll)
+00:43 +1: All tests passed!
+
+video_test
+00:00 +0: doctor and patient video consultation
+01:46 +1: (tearDownAll)
+01:47 +1: All tests passed!
+
+camera_test
+00:00 +0: camera and microphone controls
+00:45 +1: (tearDownAll)
+00:46 +1: All tests passed!

@@ -1,0 +1,18 @@
+ok 1 - S02-T01 Patient A joins: one WAITING entry at position 1
+ok 2 - S02-T02 repeated or simultaneous join by one patient: only one entry
+ok 3 - S02-T03 A, B, C are ordered by server sequence
+ok 4 - S02-T03b 8 simultaneous joins get unique, gap-free sequences
+ok 5 - S02-T04 B cancels while WAITING: C moves up
+ok 6 - S02-T05 a patient cannot cancel A's entry
+ok 7 - S02-T06 role checks: patients cannot use doctor actions, or the reverse
+ok 8 - S02-T07 doctor calls next: the first WAITING entry becomes IN_CALL
+ok 9 - S02-T08 calling next during a call is rejected
+ok 10 - S02-T09 completing a call stores times and duration
+ok 11 - S02-T10 clients cannot write anything, and read only what they should
+ok 12 - S02-T11 simultaneous callNext: only one call starts
+ok 13 - S02-T13 repeated cancellation changes nothing more
+ok 14 - S02-X1 join, cancel and callNext at once keep the queue consistent
+ok 15 - S02-X2 a full queue and a missing state document are refused
+# tests 15
+# pass 15
+# fail 0

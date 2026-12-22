@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isDoctor() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'DOCTOR';
+    }
+
+    // Clients never write. Roles are set by the project administrator and the
+    // queue is changed only by Cloud Functions, which bypass these rules.
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+    match /activeQueueByPatient/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+    match /queueEntries/{entryId} {
+      allow get: if signedIn() &&
+        (resource.data.patientId == request.auth.uid || isDoctor());
+      allow list: if isDoctor();
+    }
+    // Totals only: nothing about any patient.
+    match /queueSummary/{docId} {
+      allow get: if signedIn();
+    }
+    match /systemState/{docId} {
+      allow get: if isDoctor();
+    }
+    match /priorityRequests/{requestId} {
+      allow get: if signedIn() &&
+        (resource.data.patientId == request.auth.uid || isDoctor());
+      allow list: if isDoctor();
+    }
+    match /consultations/{id} {
+      allow get: if isDoctor();
+    }
+
+    // Everything else, including auditEvents and
+    // priorityRequestByEntry, is server-only.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

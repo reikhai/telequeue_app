@@ -1,0 +1,318 @@
+{
+  "alpha": 0.1,
+  "initialMeanMin": 10,
+  "parityForecasts": 8859,
+  "scenarios": {
+    "S01": {
+      "name": "Stable durations",
+      "checkpoints": 1406,
+      "patients": 120,
+      "notScored": 0,
+      "fixedMAE": 3.3561735419630163,
+      "emaMAE": 3.3526628946438324,
+      "fixedMBE": -3.285049786628737,
+      "emaMBE": -3.2601428609301677,
+      "deltaMAE": -0.003510647319183935,
+      "perPatient": {
+        "fixedMAE": 2.8903836504046043,
+        "emaMAE": 2.8953056303864644,
+        "fixedMBE": -2.807934516436721,
+        "emaMBE": -2.796344132550614,
+        "deltaMAE": 0.0049219799818592145
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 5,
+      "sessionDeltaMAE": {
+        "lowest": -0.2696146260698362,
+        "highest": 0.4466757501097778
+      }
+    },
+    "S02": {
+      "name": "Variable durations",
+      "checkpoints": 1435,
+      "patients": 120,
+      "notScored": 0,
+      "fixedMAE": 5.645407665505227,
+      "emaMAE": 6.0354644961538835,
+      "fixedMBE": -3.5739372822299624,
+      "emaMBE": -3.458263186783291,
+      "deltaMAE": 0.39005683064865604,
+      "perPatient": {
+        "fixedMAE": 4.992792030797721,
+        "emaMAE": 5.346977973434197,
+        "fixedMBE": -2.9481965875942633,
+        "emaMBE": -2.9744106120954457,
+        "deltaMAE": 0.35418594263647774
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 4,
+      "sessionDeltaMAE": {
+        "lowest": -1.0512723490853277,
+        "highest": 1.7401393720990281
+      }
+    },
+    "S03": {
+      "name": "Long-call shock",
+      "checkpoints": 1416,
+      "patients": 120,
+      "notScored": 0,
+      "fixedMAE": 12.134865819209049,
+      "emaMAE": 12.177133927158179,
+      "fixedMBE": -12.025939265536733,
+      "emaMBE": -10.279321747309488,
+      "deltaMAE": 0.042268107949130496,
+      "perPatient": {
+        "fixedMAE": 10.017990036781027,
+        "emaMAE": 10.073900546825838,
+        "fixedMBE": -9.876621097591133,
+        "emaMBE": -8.556692305239043,
+        "deltaMAE": 0.055910510044809555
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 3,
+      "sessionDeltaMAE": {
+        "lowest": -1.1074274880939363,
+        "highest": 1.1499289059622573
+      }
+    },
+    "S04": {
+      "name": "Cancellation",
+      "checkpoints": 981,
+      "patients": 90,
+      "notScored": 133,
+      "fixedMAE": 3.9885830784913336,
+      "emaMAE": 3.6223018662283413,
+      "fixedMBE": -2.566116207951069,
+      "emaMBE": -2.1325791918348647,
+      "deltaMAE": -0.3662812122629924,
+      "perPatient": {
+        "fixedMAE": 3.4416112708732816,
+        "emaMAE": 3.1575055918396218,
+        "fixedMBE": -2.2300568465938566,
+        "emaMBE": -1.9019077222478706,
+        "deltaMAE": -0.2841056790336596
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 7,
+      "sessionDeltaMAE": {
+        "lowest": -1.1262557285192338,
+        "highest": 0.23946061452173772
+      }
+    },
+    "S05": {
+      "name": "Queue length",
+      "checkpoints": 1720,
+      "patients": 120,
+      "notScored": 0,
+      "fixedMAE": 7.462017441860466,
+      "emaMAE": 6.695144710278611,
+      "fixedMBE": -5.78077325581396,
+      "emaMBE": -5.723988930118034,
+      "deltaMAE": -0.7668727315818549,
+      "perPatient": {
+        "fixedMAE": 5.032244738392146,
+        "emaMAE": 4.570422153545551,
+        "fixedMBE": -3.8612311716490177,
+        "emaMBE": -3.8255985646373154,
+        "deltaMAE": -0.46182258484659516
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 7,
+      "sessionDeltaMAE": {
+        "lowest": -2.256275349644646,
+        "highest": 0.04682797000000005
+      }
+    },
+    "S06": {
+      "name": "Priority review",
+      "checkpoints": 1701,
+      "patients": 110,
+      "notScored": 67,
+      "fixedMAE": 9.057507348618469,
+      "emaMAE": 8.581650702023826,
+      "fixedMBE": -6.213850676072898,
+      "emaMBE": -5.79837861606858,
+      "deltaMAE": -0.475856646594643,
+      "perPatient": {
+        "fixedMAE": 7.6573493106026,
+        "emaMAE": 7.259497527540468,
+        "fixedMBE": -3.9514551788580876,
+        "emaMBE": -3.6132162169964896,
+        "deltaMAE": -0.3978517830621339
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 5,
+      "sessionDeltaMAE": {
+        "lowest": -1.6167452394793145,
+        "highest": 0.31357338167049775
+      }
+    }
+  },
+  "normalFifoPooled": {
+    "checkpoints": 6958,
+    "patients": 570,
+    "notScored": 133,
+    "fixedMAE": 6.718939350388042,
+    "emaMAE": 6.5660655727443356,
+    "fixedMBE": -5.639034205231378,
+    "emaMBE": -5.179535682191017,
+    "deltaMAE": -0.15287377764370635,
+    "perPatient": {
+      "fixedMAE": 5.371498717795884,
+      "emaMAE": 5.3167864206466815,
+      "fixedMBE": -4.456110738571902,
+      "emaMBE": -4.121995032885963,
+      "deltaMAE": -0.05471229714919855
+    },
+    "sessions": 50,
+    "sessionsWithLowerEmaMAE": 26,
+    "sessionDeltaMAE": {
+      "lowest": -2.256275349644646,
+      "highest": 1.7401393720990281
+    }
+  },
+  "s05ByPatientsAhead": [
+    {
+      "patientsAhead": "0",
+      "checkpoints": 297,
+      "patients": 120,
+      "notScored": 0,
+      "fixedMAE": 1.7165993265993256,
+      "emaMAE": 1.6573734037341414,
+      "fixedMBE": -1.2355892255892238,
+      "emaMBE": -1.2101462472833895,
+      "deltaMAE": -0.05922592286518413,
+      "perPatient": {
+        "fixedMAE": 1.4208034722222214,
+        "emaMAE": 1.3522267720284065,
+        "fixedMBE": -1.0828340277777768,
+        "emaMBE": -1.0501762214761567,
+        "deltaMAE": -0.0685767001938152
+      },
+      "sessions": 10,
+      "sessionsWithLowerEmaMAE": 5,
+      "sessionDeltaMAE": {
+        "lowest": -0.3077145689473688,
+        "highest": 0.02928330179756644
+      }
+    },
+    {
+      "patientsAhead": "1-2",
+      "checkpoints": 406,
+      "patients": 77,
+      "notScored": 0,
+      "fixedMAE": 4.068990147783251,
+      "emaMAE": 3.817612373483564,
+      "fixedMBE": -3.0879556650246283,
+      "emaMBE": -3.031507189265844,
+      "deltaMAE": -0.2513777742996868,
+      "perPatient": {
+        "fixedMAE": 3.675215431213808,
+        "emaMAE": 3.3470394232096345,
+        "fixedMBE": -2.7997726921347046,
+        "emaMBE": -2.6600831591257164,
+        "deltaMAE": -0.32817600800417157
+      },
+      "sessions": 8,
+      "sessionsWithLowerEmaMAE": 5,
+      "sessionDeltaMAE": {
+        "lowest": -0.9932452442857156,
+        "highest": 0.6367100000000008
+      }
+    },
+    {
+      "patientsAhead": "3-5",
+      "checkpoints": 480,
+      "patients": 60,
+      "notScored": 0,
+      "fixedMAE": 7.3048125000000015,
+      "emaMAE": 6.664125583610176,
+      "fixedMBE": -5.575562499999998,
+      "emaMBE": -5.600495500214051,
+      "deltaMAE": -0.6406869163898259,
+      "perPatient": {
+        "fixedMAE": 7.258632417582419,
+        "emaMAE": 6.520437102569978,
+        "fixedMBE": -5.7310371794871795,
+        "emaMBE": -5.707832467809815,
+        "deltaMAE": -0.7381953150124396
+      },
+      "sessions": 5,
+      "sessionsWithLowerEmaMAE": 5,
+      "sessionDeltaMAE": {
+        "lowest": -2.0534417062530004,
+        "highest": -0.16380922910646767
+      }
+    },
+    {
+      "patientsAhead": "6+",
+      "checkpoints": 537,
+      "patients": 45,
+      "notScored": 0,
+      "fixedMAE": 13.345474860335198,
+      "emaMAE": 11.684689193674007,
+      "fixedMBE": -10.513929236499077,
+      "emaMBE": -10.36651352963721,
+      "deltaMAE": -1.6607856666611909,
+      "perPatient": {
+        "fixedMAE": 12.880875090033422,
+        "emaMAE": 11.44841170178425,
+        "fixedMBE": -9.865102373860703,
+        "emaMBE": -9.854505655894013,
+        "deltaMAE": -1.432463388249168
+      },
+      "sessions": 5,
+      "sessionsWithLowerEmaMAE": 5,
+      "sessionDeltaMAE": {
+        "lowest": -4.111930424560011,
+        "highest": -0.06982862670903422
+      }
+    }
+  ],
+  "s06BeforeFirstApproval": {
+    "checkpoints": 230,
+    "patients": 60,
+    "notScored": 0,
+    "fixedMAE": 18.959826086956536,
+    "emaMAE": 18.937974347826103,
+    "fixedMBE": -12.382956521739132,
+    "emaMBE": -12.242520434782609,
+    "deltaMAE": -0.021851739130433145,
+    "perPatient": {
+      "fixedMAE": 15.816967592592595,
+      "emaMAE": 15.796303992063487,
+      "fixedMBE": -7.1053898148148145,
+      "emaMBE": -6.968958436507935,
+      "deltaMAE": -0.02066360052910031
+    },
+    "sessions": 10,
+    "sessionsWithLowerEmaMAE": 6,
+    "sessionDeltaMAE": {
+      "lowest": -0.1447272727272697,
+      "highest": 0.13007999999999953
+    }
+  },
+  "s06AfterFirstApproval": {
+    "checkpoints": 1471,
+    "patients": 90,
+    "notScored": 67,
+    "fixedMAE": 7.50921821889871,
+    "emaMAE": 6.962375080994227,
+    "fixedMBE": -5.249272603670988,
+    "emaMBE": -4.79079695848584,
+    "deltaMAE": -0.5468431379044834,
+    "perPatient": {
+      "fixedMAE": 7.028599662669219,
+      "emaMAE": 6.5165037733400295,
+      "fixedMBE": -4.469570293590895,
+      "emaMBE": -4.052163541633029,
+      "deltaMAE": -0.5120958893291865
+    },
+    "sessions": 10,
+    "sessionsWithLowerEmaMAE": 5,
+    "sessionDeltaMAE": {
+      "lowest": -1.8208536035151202,
+      "highest": 0.35259709739873113
+    }
+  }
+}

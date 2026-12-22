@@ -1,0 +1,18 @@
+{
+  "scenarioId": "S06",
+  "split": "heldout",
+  "seed": 6082026,
+  "initialMeanMin": 10,
+  "alpha": 0.3,
+  "eventLogVersion": "telequeue-events-v1",
+  "events": [
+    {"eventSequence": 1, "timeMin": 0, "type": "JOIN", "entryId": "A"},
+    {"eventSequence": 2, "timeMin": 1, "type": "JOIN", "entryId": "B"},
+    {"eventSequence": 3, "timeMin": 2, "type": "PRIORITY_REQUEST", "entryId": "B"},
+    {"eventSequence": 4, "timeMin": 3, "type": "PRIORITY_APPROVE", "entryId": "B"},
+    {"eventSequence": 5, "timeMin": 4, "type": "CALL_START", "entryId": "B"},
+    {"eventSequence": 6, "timeMin": 14, "type": "CALL_END", "entryId": "B"},
+    {"eventSequence": 7, "timeMin": 15, "type": "CALL_START", "entryId": "A"},
+    {"eventSequence": 8, "timeMin": 24, "type": "CALL_END", "entryId": "A"}
+  ]
+}

@@ -1,0 +1,24 @@
+iPhone 18 Pro simulator, local emulators, 22 December 2026
+00:00 +0: loading /Users/reikhai/Desktop/telequeue_app/integration_test/all_test.dart
+00:00 +0: queue updates live for patient and doctor
+00:50 +1: priority review reorders only after approval
+01:44 +2: estimates adapt after a completed call
+02:13 +3: (tearDownAll)
+02:14 +3: All tests passed!
+00:00 +0: loading /Users/reikhai/Desktop/telequeue_app/integration_test/video_test.dart
+00:00 +0: doctor and patient video consultation
+01:27 +1: (tearDownAll)
+01:28 +1: All tests passed!
+
+After changing alpha to 0.1 (queue flow rerun after correcting its expected wait from 15 to 19 min):
+00:00 +0: loading /Users/reikhai/Desktop/telequeue_app/integration_test/all_test.dart
+00:00 +0: queue updates live for patient and doctor
+01:07 +0 -1: queue updates live for patient and doctor [E]
+01:07 +0 -1: priority review reorders only after approval
+01:59 +1 -1: estimates adapt after a completed call
+02:29 +2 -1: (tearDownAll)
+02:29 +2 -1: Some tests failed.
+00:00 +0: loading /Users/reikhai/Desktop/telequeue_app/integration_test/queue_test.dart
+00:00 +0: queue updates live for patient and doctor
+00:49 +1: (tearDownAll)
+00:49 +1: All tests passed!

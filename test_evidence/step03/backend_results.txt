@@ -1,0 +1,32 @@
+ok 1 - PR-T01 a request is PENDING and changes neither order nor ETA
+ok 2 - PR-T02 only a doctor can decide, and only with valid input
+ok 3 - PR-T03 approval moves B ahead of A; later joins stay behind
+ok 4 - PR-T04 rejection keeps the normal place, with no second request
+ok 5 - PR-T05 approval during a call never interrupts it
+ok 6 - PR-T06 the earlier approval comes first, whatever the arrival order
+ok 7 - PR-T06b two doctors approving at once get unique, ordered sequences
+ok 8 - PR-T07 an approved patient cancels: the rest move up
+ok 9 - PR-T08 repeated or simultaneous decisions: one decision, one audit event
+ok 10 - PR-X1 approve and cancel at once: no ghost entry
+ok 11 - PR-X2 approve and callNext at once: the result matches the audit order
+ok 12 - PR-X3 clients cannot write priority data or list requests
+ok 13 - PR-X4 entries and state from before Step 03 count as normal
+ok 14 - PR-X5 every event type gets a unique, gap-free sequence
+ok 15 - S02-T01 Patient A joins: one WAITING entry at position 1
+ok 16 - S02-T02 repeated or simultaneous join by one patient: only one entry
+ok 17 - S02-T03 A, B, C are ordered by server sequence
+ok 18 - S02-T03b 8 simultaneous joins get unique, gap-free sequences
+ok 19 - S02-T04 B cancels while WAITING: C moves up
+ok 20 - S02-T05 a patient cannot cancel A's entry
+ok 21 - S02-T06 role checks: patients cannot use doctor actions, or the reverse
+ok 22 - S02-T07 doctor calls next: the first WAITING entry becomes IN_CALL
+ok 23 - S02-T08 calling next during a call is rejected
+ok 24 - S02-T09 completing a call stores times and duration
+ok 25 - S02-T10 clients cannot write anything, and read only what they should
+ok 26 - S02-T11 simultaneous callNext: only one call starts
+ok 27 - S02-T13 repeated cancellation changes nothing more
+ok 28 - S02-X1 join, cancel and callNext at once keep the queue consistent
+ok 29 - S02-X2 a full queue and a missing state document are refused
+# tests 29
+# pass 29
+# fail 0

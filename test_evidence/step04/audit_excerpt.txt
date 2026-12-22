@@ -1,0 +1,14 @@
+Audit events from the iOS Step 04 flow, 22 December 2026 (local emulator, synthetic accounts).
+The call start was moved back to stand in for a long call. Entry IDs are replaced by queue labels.
+
+seq  event              entry       duration(min)  EMA after(min)
+1    JOIN               Patient #1  -              -
+2    JOIN               Patient #2  -              -
+3    JOIN               Patient #3  -              -
+4    CALL_START         Patient #1  -              -
+5    JOIN               Patient #4  -              -
+6    CALL_END           Patient #1  19.86          12.96
+7    PRIORITY_REQUEST   Patient #4  -              -
+8    PRIORITY_APPROVE   Patient #4  -              -
+
+Saved model: baselineMeanMin=10, emaMeanMin=12.957975000000001, alpha=0.3, completedCallCount=1, lastUpdatedEventSequence=6, modelVersion=fixed-v1-ema-v1

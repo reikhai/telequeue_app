@@ -1,0 +1,15 @@
+Audit events from the iOS Step 03 flow, 22 December 2026 (local emulator, synthetic accounts).
+Account IDs are replaced by roles and entry IDs by queue labels.
+
+seq  actor    event              entry       approvalSequence
+1    PATIENT  JOIN               Patient #1  -
+2    PATIENT  JOIN               Patient #2  -
+3    PATIENT  PRIORITY_REQUEST   Patient #2  -
+4    DOCTOR   PRIORITY_APPROVE   Patient #2  1
+5    PATIENT  JOIN               Patient #3  -
+6    PATIENT  PRIORITY_REQUEST   Patient #3  -
+7    DOCTOR   PRIORITY_REJECT    Patient #3  -
+8    DOCTOR   CALL_START         Patient #2  -
+9    PATIENT  JOIN               Patient #4  -
+10   PATIENT  PRIORITY_REQUEST   Patient #4  -
+11   DOCTOR   PRIORITY_APPROVE   Patient #4  2

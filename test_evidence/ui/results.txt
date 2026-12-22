@@ -1,0 +1,33 @@
+App tests, 22 December 2026
+00:10 +40: All tests passed!
+
+iPhone 17e simulator, real local backend
+all_test.dart (queue, priority, waiting time):
+03:12 +3: All tests passed!
+video_test.dart:
+01:29 +1: All tests passed!
+
+Server tests
+== model
+# pass 8
+# fail 0
+== prediction
+# pass 10
+# fail 0
+== priority
+# pass 14
+# fail 0
+== queue
+# pass 15
+# fail 0
+== video
+# pass 11
+# fail 0
+Video tests with their own LiveKit server, including the outage test:
+# pass 12
+# fail 0
+
+Step 06 replay
+# pass 16
+# fail 0
+Verified: the same logs, alpha, forecasts and results were reproduced.

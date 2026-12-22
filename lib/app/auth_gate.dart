@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+
+import '../core/widgets/feedback_banner.dart';
+import '../core/widgets/telequeue_scaffold.dart';
+import '../features/auth/presentation/login_screen.dart';
+import '../features/doctor/presentation/doctor_shell.dart';
+import '../features/patient/presentation/patient_shell.dart';
+import '../services/account_service.dart';
+import '../services/priority_service.dart';
+import '../services/queue_service.dart';
+import '../services/video_service.dart';
+
+/// Shows the login screen when signed out, otherwise the user's role home.
+class AuthGate extends StatefulWidget {
+  const AuthGate({
+    super.key,
+    required this.accounts,
+    required this.queue,
+    required this.priority,
+    required this.video,
+  });
+  final AccountService accounts;
+  final QueueService queue;
+  final PriorityService priority;
+  final VideoService video;
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  // Created once, so that rebuilds do not resubscribe.
+  late final Stream<String?> _uidChanges = widget.accounts.uidChanges;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<String?>(
+      stream: _uidChanges,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingScreen();
+        }
+        final uid = snapshot.data;
+        if (uid == null) return LoginScreen(accounts: widget.accounts);
+        return RoleGate(
+          key: ValueKey(uid),
+          uid: uid,
+          accounts: widget.accounts,
+          queue: widget.queue,
+          priority: widget.priority,
+          video: widget.video,
+        );
+      },
+    );
+  }
+}
+
+/// Routes by role. This is for display only: the server checks the role for
+/// every read and action.
+class RoleGate extends StatefulWidget {
+  const RoleGate({
+    super.key,
+    required this.uid,
+    required this.accounts,
+    required this.queue,
+    required this.priority,
+    required this.video,
+  });
+  final String uid;
+  final AccountService accounts;
+  final QueueService queue;
+  final PriorityService priority;
+  final VideoService video;
+
+  @override
+  State<RoleGate> createState() => _RoleGateState();
+}
+
+class _RoleGateState extends State<RoleGate> {
+  // Read once per sign-in, not on every rebuild.
+  late final Future<String?> _role = widget.accounts.fetchRole(widget.uid);
+
+  @override
+  Widget build(BuildContext context) {
+    final signOut = widget.accounts.signOut;
+    return FutureBuilder<String?>(
+      future: _role,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LoadingScreen();
+        }
+        if (snapshot.data == null) {
+          return StatusScreen(
+            message:
+                'Account role unavailable. Contact the project administrator.',
+            onSignOut: signOut,
+          );
+        }
+        return switch (snapshot.data) {
+          'PATIENT' => PatientShell(
+            uid: widget.uid,
+            queue: widget.queue,
+            priority: widget.priority,
+            video: widget.video,
+            onSignOut: signOut,
+          ),
+          'DOCTOR' => DoctorShell(
+            queue: widget.queue,
+            priority: widget.priority,
+            video: widget.video,
+            onSignOut: signOut,
+          ),
+          _ => StatusScreen(
+            message: 'Unrecognised account role.',
+            onSignOut: signOut,
+          ),
+        };
+      },
+    );
+  }
+}
+
+class StatusScreen extends StatelessWidget {
+  const StatusScreen({
+    super.key,
+    required this.message,
+    required this.onSignOut,
+  });
+  final String message;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) => TeleQueueScaffold(
+    title: 'Account setup needed',
+    children: [
+      FeedbackBanner(message, kind: FeedbackKind.error),
+      FilledButton(onPressed: onSignOut, child: const Text('Sign Out')),
+    ],
+  );
+}
+
+class LoadingScreen extends StatelessWidget {
+  const LoadingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
+}

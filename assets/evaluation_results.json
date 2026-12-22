@@ -1,0 +1,474 @@
+{
+ "alpha": 0.1,
+ "initialMeanMin": 10,
+ "scenarios": [
+  {
+   "id": "S01",
+   "name": "Stable durations",
+   "checkpoints": 1406,
+   "patients": 120,
+   "notScored": 0,
+   "fixedMAE": 3.3561735419630163,
+   "emaMAE": 3.3526628946438324,
+   "fixedMBE": -3.285049786628737,
+   "emaMBE": -3.2601428609301677,
+   "deltaMAE": -0.003510647319183935,
+   "sample": [
+    {
+     "entry": "P01",
+     "actual": 0.67,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P02",
+     "actual": 7.46,
+     "fixed": 7.78,
+     "ema": 7.78
+    },
+    {
+     "entry": "P03",
+     "actual": 14.38,
+     "fixed": 13.85,
+     "ema": 13.85
+    },
+    {
+     "entry": "P04",
+     "actual": 23.24,
+     "fixed": 19.99,
+     "ema": 19.82
+    },
+    {
+     "entry": "P05",
+     "actual": 30.37,
+     "fixed": 25.43,
+     "ema": 25.17
+    },
+    {
+     "entry": "P06",
+     "actual": 36.86,
+     "fixed": 30,
+     "ema": 29.74
+    },
+    {
+     "entry": "P07",
+     "actual": 42.1,
+     "fixed": 36.05,
+     "ema": 35.7
+    },
+    {
+     "entry": "P08",
+     "actual": 51.87,
+     "fixed": 44.14,
+     "ema": 43.7
+    },
+    {
+     "entry": "P09",
+     "actual": 61.63,
+     "fixed": 52.57,
+     "ema": 52.05
+    },
+    {
+     "entry": "P10",
+     "actual": 69.95,
+     "fixed": 60,
+     "ema": 60.46
+    },
+    {
+     "entry": "P11",
+     "actual": 77.15,
+     "fixed": 68.17,
+     "ema": 68.7
+    },
+    {
+     "entry": "P12",
+     "actual": 84.71,
+     "fixed": 74.44,
+     "ema": 75.05
+    }
+   ]
+  },
+  {
+   "id": "S02",
+   "name": "Variable durations",
+   "checkpoints": 1435,
+   "patients": 120,
+   "notScored": 0,
+   "fixedMAE": 5.645407665505227,
+   "emaMAE": 6.0354644961538835,
+   "fixedMBE": -3.5739372822299624,
+   "emaMBE": -3.458263186783291,
+   "deltaMAE": 0.39005683064865604,
+   "sample": [
+    {
+     "entry": "P01",
+     "actual": 1.17,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P02",
+     "actual": 12.84,
+     "fixed": 7.99,
+     "ema": 7.99
+    },
+    {
+     "entry": "P03",
+     "actual": 22.21,
+     "fixed": 14.15,
+     "ema": 14.15
+    },
+    {
+     "entry": "P04",
+     "actual": 36.08,
+     "fixed": 22.16,
+     "ema": 22.16
+    },
+    {
+     "entry": "P05",
+     "actual": 42.06,
+     "fixed": 30,
+     "ema": 30
+    },
+    {
+     "entry": "P06",
+     "actual": 53.13,
+     "fixed": 40,
+     "ema": 40
+    },
+    {
+     "entry": "P07",
+     "actual": 57,
+     "fixed": 49.01,
+     "ema": 50.79
+    },
+    {
+     "entry": "P08",
+     "actual": 59.68,
+     "fixed": 54.96,
+     "ema": 57.09
+    },
+    {
+     "entry": "P09",
+     "actual": 75.95,
+     "fixed": 63.89,
+     "ema": 66.38
+    },
+    {
+     "entry": "P10",
+     "actual": 91.18,
+     "fixed": 72.07,
+     "ema": 74.91
+    },
+    {
+     "entry": "P11",
+     "actual": 95.98,
+     "fixed": 80.06,
+     "ema": 83.26
+    },
+    {
+     "entry": "P12",
+     "actual": 96.73,
+     "fixed": 87.43,
+     "ema": 92.31
+    }
+   ]
+  },
+  {
+   "id": "S03",
+   "name": "Long-call shock",
+   "checkpoints": 1416,
+   "patients": 120,
+   "notScored": 0,
+   "fixedMAE": 12.134865819209049,
+   "emaMAE": 12.177133927158179,
+   "fixedMBE": -12.025939265536733,
+   "emaMBE": -10.279321747309488,
+   "deltaMAE": 0.042268107949130496,
+   "sample": [
+    {
+     "entry": "P01",
+     "actual": 1.05,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P02",
+     "actual": 6.29,
+     "fixed": 5.55,
+     "ema": 5.55
+    },
+    {
+     "entry": "P03",
+     "actual": 8.7,
+     "fixed": 10,
+     "ema": 10
+    },
+    {
+     "entry": "P04",
+     "actual": 38.07,
+     "fixed": 16.71,
+     "ema": 16.74
+    },
+    {
+     "entry": "P05",
+     "actual": 43.83,
+     "fixed": 19.67,
+     "ema": 19.17
+    },
+    {
+     "entry": "P06",
+     "actual": 50.96,
+     "fixed": 27.07,
+     "ema": 26.32
+    },
+    {
+     "entry": "P07",
+     "actual": 57.63,
+     "fixed": 35.27,
+     "ema": 34.26
+    },
+    {
+     "entry": "P08",
+     "actual": 64.4,
+     "fixed": 40.59,
+     "ema": 39.33
+    },
+    {
+     "entry": "P09",
+     "actual": 70.16,
+     "fixed": 50,
+     "ema": 48.74
+    },
+    {
+     "entry": "P10",
+     "actual": 76.35,
+     "fixed": 60,
+     "ema": 58.49
+    },
+    {
+     "entry": "P11",
+     "actual": 85.65,
+     "fixed": 70,
+     "ema": 68.24
+    },
+    {
+     "entry": "P12",
+     "actual": 91.97,
+     "fixed": 80,
+     "ema": 77.99
+    }
+   ]
+  },
+  {
+   "id": "S04",
+   "name": "Cancellation",
+   "checkpoints": 981,
+   "patients": 90,
+   "notScored": 133,
+   "fixedMAE": 3.9885830784913336,
+   "emaMAE": 3.6223018662283413,
+   "fixedMBE": -2.566116207951069,
+   "emaMBE": -2.1325791918348647,
+   "deltaMAE": -0.3662812122629924,
+   "sample": [
+    {
+     "entry": "P01",
+     "actual": 1.03,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P02",
+     "actual": 6.49,
+     "fixed": 6.76,
+     "ema": 6.76
+    },
+    {
+     "entry": "P03",
+     "actual": 13.98,
+     "fixed": 15.52,
+     "ema": 15.52
+    },
+    {
+     "entry": "P04",
+     "actual": 18.31,
+     "fixed": 20,
+     "ema": 19.74
+    },
+    {
+     "entry": "P06",
+     "actual": 17.37,
+     "fixed": 30,
+     "ema": 28.98
+    },
+    {
+     "entry": "P07",
+     "actual": 26.1,
+     "fixed": 38.84,
+     "ema": 37.48
+    },
+    {
+     "entry": "P09",
+     "actual": 33.19,
+     "fixed": 45.31,
+     "ema": 43.61
+    },
+    {
+     "entry": "P10",
+     "actual": 40.5,
+     "fixed": 43.38,
+     "ema": 41.68
+    },
+    {
+     "entry": "P12",
+     "actual": 42.26,
+     "fixed": 53.51,
+     "ema": 50.65
+    }
+   ]
+  },
+  {
+   "id": "S05",
+   "name": "Queue length",
+   "checkpoints": 1720,
+   "patients": 120,
+   "notScored": 0,
+   "fixedMAE": 7.462017441860466,
+   "emaMAE": 6.695144710278611,
+   "fixedMBE": -5.78077325581396,
+   "emaMBE": -5.723988930118034,
+   "deltaMAE": -0.7668727315818549,
+   "sample": [
+    {
+     "entry": "P01",
+     "actual": 0.88,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P02",
+     "actual": 1,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P03",
+     "actual": 1.23,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P04",
+     "actual": 0.97,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P05",
+     "actual": 0.83,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P06",
+     "actual": 1,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P07",
+     "actual": 0.95,
+     "fixed": 0.2,
+     "ema": 0
+    },
+    {
+     "entry": "P08",
+     "actual": 1.03,
+     "fixed": 0,
+     "ema": 0
+    }
+   ]
+  },
+  {
+   "id": "S06",
+   "name": "Priority review",
+   "checkpoints": 1701,
+   "patients": 110,
+   "notScored": 67,
+   "fixedMAE": 9.057507348618469,
+   "emaMAE": 8.581650702023826,
+   "fixedMBE": -6.213850676072898,
+   "emaMBE": -5.79837861606858,
+   "deltaMAE": -0.475856646594643,
+   "sample": [
+    {
+     "entry": "P01",
+     "actual": 1.48,
+     "fixed": 0,
+     "ema": 0
+    },
+    {
+     "entry": "P02",
+     "actual": 7.16,
+     "fixed": 5.91,
+     "ema": 5.91
+    },
+    {
+     "entry": "P03",
+     "actual": 42.07,
+     "fixed": 10.05,
+     "ema": 10.05
+    },
+    {
+     "entry": "P04",
+     "actual": 55.95,
+     "fixed": 18.55,
+     "ema": 18.63
+    },
+    {
+     "entry": "P05",
+     "actual": 13.23,
+     "fixed": 26.91,
+     "ema": 27.02
+    },
+    {
+     "entry": "P06",
+     "actual": 68.5,
+     "fixed": 35.44,
+     "ema": 35.59
+    },
+    {
+     "entry": "P07",
+     "actual": 17.74,
+     "fixed": 40,
+     "ema": 40.15
+    },
+    {
+     "entry": "P08",
+     "actual": 77.55,
+     "fixed": 50,
+     "ema": 50.19
+    },
+    {
+     "entry": "P10",
+     "actual": 84.2,
+     "fixed": 66.79,
+     "ema": 70.49
+    },
+    {
+     "entry": "P11",
+     "actual": 96.37,
+     "fixed": 74.15,
+     "ema": 78.38
+    },
+    {
+     "entry": "P12",
+     "actual": 109.57,
+     "fixed": 73.04,
+     "ema": 77.27
+    }
+   ]
+  }
+ ]
+}

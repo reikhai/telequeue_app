@@ -1,0 +1,35 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme/app_theme.dart';
+import '../services/account_service.dart';
+import '../services/priority_service.dart';
+import '../services/queue_service.dart';
+import '../services/video_service.dart';
+import 'auth_gate.dart';
+
+class TeleQueueApp extends StatelessWidget {
+  const TeleQueueApp({
+    super.key,
+    required this.accounts,
+    required this.queue,
+    required this.priority,
+    required this.video,
+  });
+  final AccountService accounts;
+  final QueueService queue;
+  final PriorityService priority;
+  final VideoService video;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'TeleQueue (Simulation)',
+    debugShowCheckedModeBanner: false,
+    theme: teleQueueTheme,
+    home: AuthGate(
+      accounts: accounts,
+      queue: queue,
+      priority: priority,
+      video: video,
+    ),
+  );
+}

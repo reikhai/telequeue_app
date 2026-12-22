@@ -1,0 +1,12 @@
+Doctor summary (to see all details, run flutter doctor -v):
+[✓] Flutter (Channel stable, 3.47.7, on macOS 27.2.1 26B131 darwin-arm64, locale en-SG)
+[✓] Android toolchain - develop for Android devices (Android SDK version 36.1.0)
+    ! Multiple adb binaries found. This can cause conflicts and device detection issues:
+        - /Users/reikhai/Library/Android/sdk/platform-tools/adb
+        - /opt/homebrew/Caskroom/android-platform-tools/37.0.1/platform-tools/adb
+[✓] Xcode - develop for iOS and macOS (Xcode 27.3)
+[✓] Chrome - develop for the web
+[✓] Connected device (5 available)
+[✓] Network resources
+
+• No issues found!

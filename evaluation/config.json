@@ -1,0 +1,31 @@
+{
+  "about": "Declared before any scoring. Times are simulated minutes. Do not edit after the held-out data is frozen.",
+  "generatorVersion": "telequeue-generator-v1",
+  "eventLogVersion": "telequeue-events-v1",
+  "metricVersion": "mae-mbe-v1",
+  "initialMeanMin": 10,
+  "initialMeanSource": "Preset, the same value as the app. Not calculated from any test data.",
+  "alphaCandidates": [0.1, 0.3, 0.5, 0.7, 0.9],
+  "alphaCriterion": "Lowest EMA MAE on tuning data, as the plain average of the S01-S05 scenario MAEs. Ties go to the lower alpha.",
+  "checkpointPolicy": "after-each-event-for-all-WAITING",
+  "cancellationPolicy": "exclude-both-models-if-no-CALL_START",
+  "queuePolicy": "priority-approval-sequence-then-normal-arrival-sequence",
+  "sessionsPerScenario": 10,
+  "baseSeeds": { "tuning": 1082026, "heldout": 6082026 },
+  "defaults": {
+    "patients": 12,
+    "arrivalGapMin": [1, 6],
+    "callGapMin": [0.5, 1.5],
+    "sessionMeanMin": [10, 10],
+    "durationSdMin": 1.5,
+    "shortestCallMin": 2
+  },
+  "scenarios": {
+    "S01": { "name": "Stable durations", "durationSdMin": 1 },
+    "S02": { "name": "Variable durations", "note": "Runs of 2-4 short calls, then 2-4 long calls", "alternatingMeansMin": [6, 14], "runLength": [2, 4] },
+    "S03": { "name": "Long-call shock", "note": "One call in each session, the 3rd to 6th, is unusually long", "longCallMin": [30, 40], "longCallNumber": [3, 6] },
+    "S04": { "name": "Cancellation", "note": "Three waiting patients leave", "sessionMeanMin": [7, 13], "cancelPatients": [5, 8, 11], "cancelAfterMin": [3, 12] },
+    "S05": { "name": "Queue length", "note": "Odd sessions have short queues, even sessions long ones", "sessionMeanMin": [7, 13], "shortQueue": { "patients": 8, "arrivalGapMin": [8, 14] }, "longQueue": { "patients": 16, "arrivalGapMin": [0.5, 2] } },
+    "S06": { "name": "Priority review", "note": "Two approvals, one rejection, and one approval followed by a cancellation", "sessionMeanMin": [7, 13], "requestAfterMin": [1, 3], "decisionAfterMin": [1, 4], "cancelAfterApprovalMin": [0.5, 1.5], "approvePatients": [5, 7], "rejectPatients": [8], "approveThenCancelPatients": [9] }
+  }
+}

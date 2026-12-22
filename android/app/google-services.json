@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "273789155620",
+    "project_id": "telequeue-644f8",
+    "storage_bucket": "telequeue-644f8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:273789155620:android:596bd9c1be3586c6f21bb1",
+        "android_client_info": {
+          "package_name": "com.telequeue.telequeue_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrB_XBpNkTnwXLWqoYKj4xD11QrTPpmMM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

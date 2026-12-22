@@ -1,0 +1,24 @@
+Video access on the local emulators and LiveKit, 22 December 2026 (synthetic accounts).
+Tokens, account IDs and entry IDs are not shown.
+
+Model before:                       EMA 10.000 min, completed calls 0
+Patient A asks for own token:       token issued
+Patient B asks for A's token:       PERMISSION_DENIED: This is not your call.
+Doctor asks for token:              token issued
+Doctor completes:                   ok
+Doctor completes again:             FAILED_PRECONDITION: No active call.
+Patient A asks again after the end: FAILED_PRECONDITION: No active consultation.
+Model after:                        EMA 7.039 min, completed calls 1
+
+Consultation record
+  startAt          2026-12-22T06:06:59.736Z
+  endAt            2026-12-22T06:07:07.511Z
+  durationMinutes  0.12958333333333333
+  mediaStatus      CLOSED
+  mediaClosedAt    2026-12-22T06:07:07.541Z
+
+Audit events
+  1 JOIN         2026-12-22T06:06:59.679Z
+  2 JOIN         2026-12-22T06:06:59.695Z
+  3 CALL_START   2026-12-22T06:06:59.739Z
+  4 CALL_END     2026-12-22T06:07:07.513Z
