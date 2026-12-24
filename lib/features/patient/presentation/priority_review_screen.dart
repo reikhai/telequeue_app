@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/page_intro.dart';
 import '../../../core/widgets/queue_actions.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
@@ -57,7 +57,6 @@ class _PriorityReviewScreenState extends State<PriorityReviewScreen>
       ];
     }
     final requestId = entry!.priorityRequestId;
-    final text = Theme.of(context).textTheme;
     return [
       if (requestId != null)
         PriorityStatusCard(
@@ -66,25 +65,13 @@ class _PriorityReviewScreenState extends State<PriorityReviewScreen>
           priority: widget.priority,
         )
       else ...[
-        const SizedBox(height: 16),
-        const Icon(
-          Icons.assignment_turned_in_outlined,
-          size: 72,
-          color: AppColors.primary,
+        const PageIntro(
+          picture: IconBadge(Icons.assignment_turned_in_outlined, size: 120),
+          title: 'Request Priority Review',
+          detail:
+              'Ask the doctor to see you earlier. Your place changes only if '
+              'they approve. You can ask once, and it is not for emergencies.',
         ),
-        const SizedBox(height: 16),
-        Text(
-          'Request Priority Review',
-          textAlign: TextAlign.center,
-          style: text.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Ask the doctor to see you earlier. Your place changes only if they '
-          'approve. You can ask once, and it is not for emergencies.',
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
         FilledButton(
           onPressed: busy || !isLive
               ? null

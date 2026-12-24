@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/bottom_sheets.dart';
+import '../../../core/widgets/spinner.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import 'wait_chart.dart';
@@ -34,7 +35,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         future: _results,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: Spinner());
           }
           final results = snapshot.data;
           final scenarios = (results?['scenarios'] as List? ?? const [])
@@ -49,20 +50,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<int>(
-                initialValue: _selected,
-                isExpanded: true,
-                itemHeight: null,
-                borderRadius: BorderRadius.circular(cornerRadius),
-                decoration: const InputDecoration(labelText: 'Test scenario'),
-                items: [
-                  for (final (i, scenario) in scenarios.indexed)
-                    DropdownMenuItem(
-                      value: i,
-                      child: Text(scenario['name'] as String),
-                    ),
-                ],
-                onChanged: (i) => setState(() => _selected = i!),
+              PickerField(
+                label: 'Test scenario',
+                value: scenarios[_selected]['name'] as String,
+                onTap: () async {
+                  final i = await pickOption(
+                    context,
+                    title: 'Test scenario',
+                    options: [
+                      for (final scenario in scenarios)
+                        scenario['name'] as String,
+                    ],
+                    selected: _selected,
+                  );
+                  if (i != null && mounted) setState(() => _selected = i);
+                },
               ),
               const SizedBox(height: 12),
               ..._scenario(scenarios[_selected], results!),

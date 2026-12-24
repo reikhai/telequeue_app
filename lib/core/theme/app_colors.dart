@@ -23,13 +23,12 @@ abstract final class AppColors {
   static const onInfoSoft = Color(0xFF264E9E);
   static const successSoft = Color(0xFFE6F4EC);
   static const onSuccessSoft = Color(0xFF1B6141);
-  static const prioritySoft = Color(0xFFFFF9EE);
   static const warningSoft = Color(0xFFFFF3DF);
   static const onWarningSoft = Color(0xFF7D4B00);
   static const dangerSoft = Color(0xFFFCEAEC);
   static const onDangerSoft = Color(0xFF9E2A38);
 
-  static const videoBackground = Color(0xFF45424D);
-  static const videoControl = Color(0xFF2B2733);
+  static const videoBackground = Color(0xFF2A2140);
+  static const videoControl = Color(0xFF4B4066);
   static const leaveCall = Color(0xFFD93A45);
 }

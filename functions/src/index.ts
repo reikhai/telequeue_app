@@ -8,12 +8,15 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import {
   consultationRef,
+  createEvent,
   db,
   entryRef,
+  EventType,
   requireRole,
   requireUid,
   stateRef,
   summaryRef,
+  TRANSACTION,
 } from "./common";
 import {
   estimateWaitingList,
@@ -23,7 +26,8 @@ import {
 } from "./prediction";
 import { roomNameFor } from "./video";
 
-export { closeVideoRoom, getVideoToken } from "./video";
+export { getSampleMcDownload, issueSampleMc } from "./sampleMc";
+export { closeVideoRoom, getVideoToken, markConnected } from "./video";
 
 const markerRef = (uid: string) =>
   db.collection("activeQueueByPatient").doc(uid);
@@ -32,16 +36,6 @@ const requestRef = (id: string) => db.collection("priorityRequests").doc(id);
 const requestMarkerRef = (entryId: string) =>
   db.collection("priorityRequestByEntry").doc(entryId);
 const MAX_WAITING = 30;
-const TRANSACTION = { maxAttempts: 20 };
-
-type EventType =
-  | "JOIN"
-  | "CANCEL"
-  | "CALL_START"
-  | "CALL_END"
-  | "PRIORITY_REQUEST"
-  | "PRIORITY_APPROVE"
-  | "PRIORITY_REJECT";
 
 interface QueueState {
   /** Approved entries by approval order, then normal entries by arrival. */
@@ -185,8 +179,6 @@ function summaryFields(state: QueueState, activeStart: Timestamp | null) {
 
 /**
  * Saves the state change, the public summary and the audit event together.
- * Events have their own counter, so eventSequence is unique and gives the order
- * events happened.
  *
  * Pass activeStart as it will be after this event, or undefined when the queue
  * does not change.
@@ -204,14 +196,7 @@ function commitEvent(
   if (activeStart !== undefined) {
     tx.set(summaryRef, summaryFields({ ...state, ...change }, activeStart));
   }
-  // create() fails if the ID exists, so an event can never be overwritten.
-  const id = String(eventSequence).padStart(10, "0");
-  tx.create(db.collection("auditEvents").doc(id), {
-    ...event,
-    eventSequence,
-    serverTime: FieldValue.serverTimestamp(),
-    metadata: { simulationOnly: true, ...metadata },
-  });
+  createEvent(tx, eventSequence, event, metadata);
 }
 
 export const joinQueue = onCall(async (request) => {
@@ -332,6 +317,7 @@ export const callNext = onCall(async (request) => {
       state: "IN_CALL",
       ...NO_ESTIMATE,
       callStartedAt: startAt,
+      callConnectedAt: null, // see markConnected
     });
     tx.create(consultationRef(entryId), {
       entryId,
@@ -355,12 +341,13 @@ export const callNext = onCall(async (request) => {
   }, TRANSACTION);
 });
 
+/** Either person in the call can end it, which completes the consultation. */
 export const completeCall = onCall(async (request) => {
   const uid = requireUid(request);
 
   return db.runTransaction(async (tx) => {
     const stateSnapshot = await tx.get(stateRef);
-    await requireRole(tx, uid, "DOCTOR");
+    const role = await requireRole(tx, uid, "DOCTOR", "PATIENT");
     const state = parseState(stateSnapshot);
     const entryId = state.activeEntryId;
     if (!entryId) {
@@ -371,11 +358,10 @@ export const completeCall = onCall(async (request) => {
     if (entry.get("state") !== "IN_CALL" || !consultation.exists) {
       throw new HttpsError("failed-precondition", "Call state inconsistent.");
     }
-    if (consultation.get("doctorId") !== uid) {
-      throw new HttpsError(
-        "permission-denied",
-        "Only the doctor in this call can complete it.",
-      );
+    const participantId =
+      role === "DOCTOR" ? consultation.get("doctorId") : entry.get("patientId");
+    if (participantId !== uid) {
+      throw new HttpsError("permission-denied", "This is not your call.");
     }
 
     // Timed by the server. A client can never submit a duration.

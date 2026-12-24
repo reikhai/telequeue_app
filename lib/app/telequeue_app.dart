@@ -4,6 +4,7 @@ import '../core/theme/app_theme.dart';
 import '../services/account_service.dart';
 import '../services/priority_service.dart';
 import '../services/queue_service.dart';
+import '../services/sample_mc_service.dart';
 import '../services/video_service.dart';
 import 'auth_gate.dart';
 
@@ -14,11 +15,13 @@ class TeleQueueApp extends StatelessWidget {
     required this.queue,
     required this.priority,
     required this.video,
+    required this.sampleMc,
   });
   final AccountService accounts;
   final QueueService queue;
   final PriorityService priority;
   final VideoService video;
+  final SampleMcService sampleMc;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -30,6 +33,7 @@ class TeleQueueApp extends StatelessWidget {
       queue: queue,
       priority: priority,
       video: video,
+      sampleMc: sampleMc,
     ),
   );
 }

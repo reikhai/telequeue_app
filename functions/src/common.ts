@@ -1,5 +1,10 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, Transaction } from "firebase-admin/firestore";
+import {
+  DocumentSnapshot,
+  FieldValue,
+  getFirestore,
+  Transaction,
+} from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { CallableRequest, HttpsError } from "firebase-functions/v2/https";
 
@@ -29,10 +34,60 @@ export function requireUid(request: CallableRequest): string {
 export async function requireRole(
   tx: Transaction,
   uid: string,
-  role: Role,
-): Promise<void> {
+  ...roles: Role[]
+): Promise<Role> {
   const profile = await tx.get(db.collection("users").doc(uid));
-  if (profile.get("role") !== role) {
-    throw new HttpsError("permission-denied", `Requires ${role} role.`);
+  const role = roles.find((allowed) => allowed === profile.get("role"));
+  if (!role) {
+    throw new HttpsError(
+      "permission-denied",
+      `Requires ${roles.join(" or ")} role.`,
+    );
   }
+  return role;
+}
+
+export const TRANSACTION = { maxAttempts: 20 };
+
+export type EventType =
+  | "JOIN"
+  | "CANCEL"
+  | "CALL_START"
+  | "CALL_END"
+  | "PRIORITY_REQUEST"
+  | "PRIORITY_APPROVE"
+  | "PRIORITY_REJECT"
+  | "SAMPLE_MC_ISSUE"
+  | "SAMPLE_MC_DOWNLOAD";
+
+/**
+ * Saves an audit event. Events have their own counter in systemState, so
+ * eventSequence is unique and gives the order events happened. Read the state
+ * in the same transaction.
+ */
+export function recordEvent(
+  tx: Transaction,
+  state: DocumentSnapshot,
+  event: { actorId: string; entryId: string; eventType: EventType },
+  metadata: Record<string, string | number> = {},
+): void {
+  const eventSequence = (state.get("nextEventSequence") ?? 0) + 1;
+  tx.update(stateRef, { nextEventSequence: eventSequence });
+  createEvent(tx, eventSequence, event, metadata);
+}
+
+export function createEvent(
+  tx: Transaction,
+  eventSequence: number,
+  event: { actorId: string; entryId: string; eventType: EventType },
+  metadata: Record<string, string | number>,
+): void {
+  // create() fails if the ID exists, so an event can never be overwritten.
+  const id = String(eventSequence).padStart(10, "0");
+  tx.create(db.collection("auditEvents").doc(id), {
+    ...event,
+    eventSequence,
+    serverTime: FieldValue.serverTimestamp(),
+    metadata: { simulationOnly: true, ...metadata },
+  });
 }

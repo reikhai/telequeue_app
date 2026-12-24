@@ -38,8 +38,15 @@ service cloud.firestore {
       allow get: if isDoctor();
     }
 
-    // Everything else, including auditEvents and
-    // priorityRequestByEntry, is server-only.
+    // About the certificate only. The PDF itself is server-only, and
+    // getSampleMcDownload gives it to its patient.
+    match /simulatedMedicalCertificates/{entryId} {
+      allow read: if signedIn() &&
+        (resource.data.patientId == request.auth.uid || isDoctor());
+    }
+
+    // Everything else, including auditEvents, priorityRequestByEntry and
+    // simulatedMedicalCertificateFiles, is server-only.
     match /{path=**} {
       allow read, write: if false;
     }

@@ -67,7 +67,7 @@ void main() {
     expect(await entries('queueEntries'), queueBefore);
     expect(await entries('auditEvents'), auditBefore);
 
-    await completeConsultation(tester);
+    await tapText(tester, 'Complete Consultation');
     await waitFor(tester, find.text('Simulated consultation completed'));
     await tapText(tester, 'Return to Queue');
     await waitFor(tester, find.text('Call Next'));

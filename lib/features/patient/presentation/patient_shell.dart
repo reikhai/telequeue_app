@@ -6,13 +6,17 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import '../../../services/priority_service.dart';
 import '../../../services/queue_service.dart';
+import '../../../services/sample_mc_service.dart';
 import '../../../services/video_service.dart';
 import '../../consultation/presentation/video_call_screen.dart';
 import '../patient_feed.dart';
+import 'call_banner.dart';
 import 'doctor_details_screen.dart';
 import 'doctor_listing_screen.dart';
 import 'emergency_help.dart';
+import 'incoming_call_screen.dart';
 import 'my_queue.dart';
+import 'my_sample_certificates_screen.dart';
 import 'patient_home.dart';
 import 'priority_review_screen.dart';
 
@@ -26,12 +30,14 @@ class PatientShell extends StatefulWidget {
     required this.queue,
     required this.priority,
     required this.video,
+    required this.sampleMc,
     required this.onSignOut,
   });
   final String uid;
   final QueueService queue;
   final PriorityService priority;
   final VideoService video;
+  final SampleMcService sampleMc;
   final VoidCallback onSignOut;
 
   @override
@@ -42,10 +48,47 @@ class _PatientShellState extends State<PatientShell> {
   late final _feed = PatientFeed(widget.queue, widget.uid);
   int _tab = _homeTab;
 
+  /// The call already announced, so leaving the video does not ring again.
+  String? _announcedEntryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _feed.addListener(_announceCall);
+  }
+
   @override
   void dispose() {
     _feed.dispose();
     super.dispose();
+  }
+
+  /// Shows an incoming call once, when the server confirms the doctor called.
+  void _announceCall() {
+    if (!_feed.isLive || !_feed.isInCall) return;
+    if (_feed.entryId == _announcedEntryId) return;
+    _announcedEntryId = _feed.entryId;
+    // An open question, such as leaving the queue, no longer applies.
+    Navigator.popUntil(context, (route) => route is PageRoute);
+    _showQueue();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => IncomingCallScreen(
+          feed: _feed,
+          onJoin: _joinCall,
+          // Where the banner and My Queue still offer the call.
+          onLater: () => Navigator.popUntil(context, (route) => route.isFirst),
+        ),
+      ),
+    );
+  }
+
+  /// Goes back to My Queue first, so that is where the video returns to.
+  void _joinCall() {
+    Navigator.popUntil(context, (route) => route.isFirst);
+    _openVideo();
   }
 
   void _show(int tab) => setState(() => _tab = tab);
@@ -84,6 +127,10 @@ class _PatientShellState extends State<PatientShell> {
     ),
   );
 
+  void _openCertificates() => _open(
+    MySampleCertificatesScreen(uid: widget.uid, sampleMc: widget.sampleMc),
+  );
+
   void _openHelp() => _open(EmergencyHelpScreen(onQueue: _showQueue));
   void _showQueue() => _show(_queueTab);
 
@@ -93,6 +140,9 @@ class _PatientShellState extends State<PatientShell> {
     builder: (context, _) => TeleQueueShell(
       selected: _tab,
       onSelected: _show,
+      banner: _feed.isInCall
+          ? CallBanner(onJoin: _feed.isLive ? _openVideo : null)
+          : null,
       trailing: _feed.isReady && !_feed.isLive
           ? const StatusChip.connection(isLive: false)
           : null,
@@ -105,6 +155,7 @@ class _PatientShellState extends State<PatientShell> {
             feed: _feed,
             onDoctors: _openDoctors,
             onQueue: _showQueue,
+            onCertificates: _openCertificates,
             onHelp: _openHelp,
           ),
         ),

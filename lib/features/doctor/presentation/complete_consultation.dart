@@ -1,8 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/every_second.dart';
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/page_intro.dart';
 import '../../../core/widgets/queue_actions.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
@@ -16,9 +17,11 @@ class CompleteConsultationScreen extends StatefulWidget {
     super.key,
     required this.entryId,
     required this.queue,
+    required this.onSampleMc,
   });
   final String entryId;
   final QueueService queue;
+  final ValueChanged<QueueEntry> onSampleMc;
 
   @override
   State<CompleteConsultationScreen> createState() =>
@@ -44,7 +47,7 @@ class _CompleteConsultationScreenState extends State<CompleteConsultationScreen>
             children: [
               if (!live.isLive) const OfflineNotice(),
               if (entry.state == 'COMPLETED')
-                CompletionSummary(entry: entry)
+                CompletionSummary(entry: entry, onSampleMc: widget.onSampleMc)
               else
                 ..._confirm(entry, live.isLive),
             ],
@@ -56,27 +59,17 @@ class _CompleteConsultationScreenState extends State<CompleteConsultationScreen>
   );
 
   List<Widget> _confirm(QueueEntry entry, bool isLive) => [
-    Column(
-      children: [
-        DetailRow(
-          icon: Icons.person_outline,
-          label: 'Patient',
-          value: Text(entry.label),
-        ),
-        if (entry.callStartedAt case final startedAt?)
-          DetailRow(
-            icon: Icons.schedule,
-            label: 'Duration so far',
-            value: ElapsedTime(startedAt, format: minutesAndSeconds),
-          ),
-      ],
+    PageIntro(
+      picture: const IconBadge(Icons.videocam_outlined, size: 120),
+      title: 'End the consultation with ${entry.label}?',
+      detail: 'This ends it for both people and cannot be undone.',
     ),
-    const SizedBox(height: 8),
-    const Text(
-      'This ends it for both people and cannot be undone.',
-      textAlign: TextAlign.center,
-    ),
-    const SizedBox(height: 16),
+    if (entry.callConnectedAt case final startedAt?)
+      DetailRow(
+        icon: Icons.schedule,
+        label: 'Duration so far',
+        value: ElapsedTime(startedAt, format: minutesAndSeconds),
+      ),
     FilledButton(
       onPressed: busy || !isLive || entry.state != 'IN_CALL'
           ? null
@@ -91,20 +84,38 @@ class _CompleteConsultationScreenState extends State<CompleteConsultationScreen>
   ];
 }
 
+/// Says that the consultation is over, to the doctor and the patient.
+class CompletedIntro extends StatelessWidget {
+  const CompletedIntro({super.key});
+
+  @override
+  Widget build(BuildContext context) => const PageIntro(
+    picture: IconBadge(
+      Icons.check,
+      size: 120,
+      color: AppColors.success,
+      background: AppColors.successSoft,
+    ),
+    title: 'Simulated consultation completed',
+  );
+}
+
 /// The server's times for a completed call.
 class CompletionSummary extends StatelessWidget {
-  const CompletionSummary({super.key, required this.entry});
+  const CompletionSummary({
+    super.key,
+    required this.entry,
+    required this.onSampleMc,
+  });
   final QueueEntry entry;
+  final ValueChanged<QueueEntry> onSampleMc;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const FeedbackBanner(
-          'Simulated consultation completed',
-          kind: FeedbackKind.success,
-        ),
+        const CompletedIntro(),
         Column(
           children: [
             DetailRow(
@@ -115,7 +126,7 @@ class CompletionSummary extends StatelessWidget {
             DetailRow(
               icon: Icons.schedule,
               label: 'Duration',
-              value: Text(callLength(entry.durationMinutes)),
+              value: Text(callLength(entry.talkMinutes)),
             ),
           ],
         ),
@@ -124,41 +135,29 @@ class CompletionSummary extends StatelessWidget {
           onPressed: () => Navigator.popUntil(context, (page) => page.isFirst),
           child: const Text('Return to Queue'),
         ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () => onSampleMc(entry),
+          child: const Text('Issue Sample MC'),
+        ),
       ],
     );
   }
 }
 
-/// Time since the server started the call, updated every second. For
-/// information only: the server records the real duration.
-class ElapsedTime extends StatefulWidget {
+/// Time since both people were connected, updated every second. For
+/// information only: the server records the real times.
+class ElapsedTime extends StatelessWidget {
   const ElapsedTime(this.startedAt, {super.key, required this.format});
   final DateTime startedAt;
   final String Function(Duration) format;
 
   @override
-  State<ElapsedTime> createState() => _ElapsedTimeState();
-}
-
-class _ElapsedTimeState extends State<ElapsedTime> {
-  late final Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(widget.startedAt);
-    // The phone's clock can be slightly behind the server's.
-    return Text(widget.format(elapsed.isNegative ? Duration.zero : elapsed));
-  }
+  Widget build(BuildContext context) => EverySecond(
+    builder: (context) {
+      final elapsed = DateTime.now().difference(startedAt);
+      // The phone's clock can be slightly behind the server's.
+      return Text(format(elapsed.isNegative ? Duration.zero : elapsed));
+    },
+  );
 }

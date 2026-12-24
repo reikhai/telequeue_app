@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/queue_service.dart';
 import 'feedback_banner.dart';
+import 'spinner.dart';
 
 /// Rounds an estimate up to whole minutes, ignoring tiny calculation noise.
 String wholeMinutes(double? minutes) =>
@@ -61,13 +62,7 @@ class BusyLabel extends StatelessWidget {
       ? Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: DefaultTextStyle.of(context).style.color,
-              ),
-            ),
+            Spinner(radius: 9, color: DefaultTextStyle.of(context).style.color),
             const SizedBox(width: 10),
             Flexible(child: Text(busyLabel)),
           ],
@@ -81,10 +76,14 @@ class LiveBuilder<T> extends StatelessWidget {
   const LiveBuilder({
     super.key,
     required this.stream,
+    this.what = 'queue',
     required this.isEmpty,
     required this.builder,
   });
   final Stream<Live<T>> stream;
+
+  /// Named while it loads.
+  final String what;
 
   /// Whether a value means "nothing there". That is only believed when live:
   /// an empty saved copy does not mean there is nothing on the server.
@@ -99,7 +98,7 @@ class LiveBuilder<T> extends StatelessWidget {
       if (snapshot.hasError ||
           live == null ||
           (!live.isLive && isEmpty(live.value))) {
-        return QueueLoading(failed: snapshot.hasError);
+        return QueueLoading(what: what, failed: snapshot.hasError);
       }
       return builder(context, live);
     },

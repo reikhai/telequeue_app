@@ -13,14 +13,20 @@ const useEmulators = bool.fromEnvironment('USE_EMULATORS');
 /// `tools/phone_proxy.mjs`.
 const _emulatorHost = String.fromEnvironment('EMULATOR_HOST');
 
+/// The local video server's address as this device can reach it. The server
+/// itself only knows the Mac's own address, which a real phone cannot use.
+String reachableVideoUrl(String url) => useEmulators && _emulatorHost.isNotEmpty
+    ? url.replaceFirst('//127.0.0.1:', '//$_emulatorHost:')
+    : url;
+
 /// Sends all Firebase traffic to the emulators on the development Mac.
 Future<void> connectToEmulators() async {
   // The Android emulator reaches the host machine through this address.
   final host = _emulatorHost.isNotEmpty
       ? _emulatorHost
       : Platform.isAndroid
-          ? '10.0.2.2'
-          : 'localhost';
+      ? '10.0.2.2'
+      : 'localhost';
   await FirebaseAuth.instance.useAuthEmulator(host, 9099);
   FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
   final functions = FirebaseFunctions.instanceFor(region: functionsRegion);

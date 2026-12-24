@@ -12,6 +12,7 @@ import 'package:telequeue_app/firebase_options.dart';
 import 'package:telequeue_app/services/account_service.dart';
 import 'package:telequeue_app/services/priority_service.dart';
 import 'package:telequeue_app/services/queue_service.dart';
+import 'package:telequeue_app/services/sample_mc_service.dart';
 import 'package:telequeue_app/services/video_service.dart';
 
 const password = 'local-emulator-only';
@@ -164,7 +165,8 @@ Future<void> tapAndConfirm(
   await tester.pump(const Duration(milliseconds: 500));
 }
 
-/// Completes the active call from the queue or the video.
+/// Completes the active call from the queue, which asks first. On the video
+/// one tap on Complete Consultation is enough.
 Future<void> completeConsultation(WidgetTester tester) async {
   await tapText(tester, 'Complete Consultation');
   await waitFor(tester, find.text('Not Yet'));
@@ -176,6 +178,17 @@ Future<void> completeConsultation(WidgetTester tester) async {
 Future<void> tapControl(WidgetTester tester, String name) async {
   await waitFor(tester, find.byTooltip(name));
   await tester.tap(find.byTooltip(name));
+}
+
+/// Doctor: calls the next patient, which opens the video, then goes back to the
+/// queue. The call goes on.
+Future<void> callNextFromQueue(WidgetTester tester) async {
+  await tapText(tester, 'Call Next');
+  await waitFor(tester, find.byTooltip('Hang Up'));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.byType(BackButton)); // hanging up would complete it
+  await waitFor(tester, find.text('In call'));
+  await tester.pump(const Duration(seconds: 1));
 }
 
 /// Patient: joins from Home, through the service and the doctor.
@@ -201,11 +214,12 @@ Future<void> signOut(WidgetTester tester) async {
   await waitFor(tester, find.text('Login'));
 }
 
-/// Signs in and opens a tab. Most checks are about the queue.
+/// Signs in and opens a tab. Most checks are about the queue. A patient who is
+/// being called sees the incoming call instead, so pass null for them.
 Future<void> signIn(
   WidgetTester tester,
   String name, {
-  String tab = 'Queue',
+  String? tab = 'Queue',
 }) async {
   await waitFor(tester, find.text('Login'));
   await tester.enterText(find.byType(TextField).first, email(name));
@@ -213,7 +227,7 @@ Future<void> signIn(
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pump(const Duration(seconds: 1));
   await tapText(tester, 'Login');
-  await openTab(tester, tab);
+  if (tab != null) await openTab(tester, tab);
 }
 
 bool _connected = false;
@@ -260,4 +274,9 @@ Widget app() => TeleQueueApp(
   queue: FirebaseQueueService(),
   priority: FirebasePriorityService(),
   video: LiveKitVideoService(),
+  sampleMc: FirebaseSampleMcService(),
 );
+
+/// The patient's countdown, up to a minute after it stood at [minutes].
+Finder countdownFrom(int minutes) =>
+    find.textContaining(RegExp('^≈ ($minutes:00|${minutes - 1}:[0-5][0-9])\$'));

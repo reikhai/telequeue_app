@@ -1,9 +1,17 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { HttpsError, onCall } from "firebase-functions/v2/https";
-import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
+import {
+  CallableRequest,
+  HttpsError,
+  onCall,
+} from "firebase-functions/v2/https";
+import {
+  AccessToken,
+  ParticipantInfo_State,
+  RoomServiceClient,
+} from "livekit-server-sdk";
 
 import {
   consultationRef,
@@ -12,6 +20,7 @@ import {
   requireUid,
   Role,
   stateRef,
+  TRANSACTION,
 } from "./common";
 
 const livekitKey = defineSecret("LIVEKIT_API_KEY");
@@ -77,13 +86,18 @@ async function authorise(
   );
 }
 
-export const getVideoToken = onCall({ secrets }, async (request) => {
-  const uid = requireUid(request);
-  // Only the entry ID is accepted. Role and room come from the database.
+/** The only thing accepted. Role and room come from the database. */
+function requireEntryId(request: CallableRequest): string {
   const entryId: unknown = request.data?.entryId;
   if (typeof entryId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(entryId)) {
     throw new HttpsError("invalid-argument", "A valid entryId is required.");
   }
+  return entryId;
+}
+
+export const getVideoToken = onCall({ secrets }, async (request) => {
+  const uid = requireUid(request);
+  const entryId = requireEntryId(request);
   const { role, roomName } = await authorise(uid, entryId);
 
   // Creating the room here lets the LiveKit server refuse unknown rooms, so an
@@ -116,6 +130,38 @@ export const getVideoToken = onCall({ secrets }, async (request) => {
   });
   // Never log this response.
   return { url: livekitUrl.value(), token: await access.toJwt(), entryId };
+});
+
+/**
+ * Saves when both people were first connected, which is where the call's shown
+ * time starts. The apps ask, but the video server says whether it is true and
+ * this server sets the time. Later requests change nothing.
+ *
+ * Waiting times and the EMA still count from CALL_START: the doctor is busy
+ * from then on.
+ */
+export const markConnected = onCall({ secrets }, async (request) => {
+  const uid = requireUid(request);
+  const entryId = requireEntryId(request);
+  const { roomName } = await authorise(uid, entryId);
+  let connected;
+  try {
+    connected = (await rooms().listParticipants(roomName)).filter(
+      (person) => person.state === ParticipantInfo_State.ACTIVE,
+    );
+  } catch (error) {
+    logger.error("Could not read the video room", (error as Error).message);
+    throw new HttpsError("unavailable", "Video is not available right now.");
+  }
+  if (connected.length < 2) {
+    throw new HttpsError("failed-precondition", "Not both connected yet.");
+  }
+  await db.runTransaction(async (tx) => {
+    const entry = await tx.get(entryRef(entryId));
+    if (entry.get("state") !== "IN_CALL" || entry.get("callConnectedAt")) return;
+    tx.update(entry.ref, { callConnectedAt: Timestamp.now() });
+  }, TRANSACTION);
+  return { entryId };
 });
 
 /**

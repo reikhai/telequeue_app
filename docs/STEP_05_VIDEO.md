@@ -5,15 +5,16 @@ Implements `TeleQueue_FYP2_Step_05_LiveKit_Video_Consultation.md` v1.0.
 
 **Also run on the Android emulator** (API 36), where TeleQueue sent its own simulated camera picture.
 
-**Not yet shown:** a call between two physical devices.
+**Also run on two real iPhones** (iPhone 11 and iPhone 13 Pro Max) on one Wi-Fi network, through a whole consultation. See `test_evidence/step05/two_iphones.txt`.
 
 ## How it works
 
 1. `callNext` starts the consultation and gives it a room name, `telequeue-{entryId}`.
 2. The doctor and the called patient see **Join Simulated Video**. The app asks `getVideoToken` for access, sending only the entry ID.
 3. The server checks the role, the active entry and the consultation in one transaction, creates the room for two people, and returns a token for that room, valid for 5 minutes to join.
-4. Leaving or losing the video changes nothing in the queue. Only the doctor's **Complete Consultation** ends the call and updates the EMA.
-5. After completion, `closeVideoRoom` deletes the room, which disconnects both people, and sets `mediaStatus` from `ENDING` to `CLOSED`.
+4. Losing the connection or going back changes nothing in the queue. Since 22 December 2026, at the owner's request, either person hanging up completes the consultation and updates the EMA, as the doctor's **Complete Consultation** does. The guide lets only the doctor complete it.
+5. When both are connected, the apps call `markConnected`. The server checks with LiveKit, then saves `callConnectedAt` on the entry once. The shown call time counts from it. `durationMinutes`, waiting times and the EMA still count from `callNext`.
+6. After completion, `closeVideoRoom` deletes the room, which disconnects both people, and sets `mediaStatus` from `ENDING` to `CLOSED`.
 
 ## Differences from the guide's sample code
 
@@ -23,7 +24,7 @@ Implements `TeleQueue_FYP2_Step_05_LiveKit_Video_Consultation.md` v1.0.
 | LiveKit creates rooms on join | Only `getVideoToken` creates rooms; the local server refuses unknown ones | An unexpired token cannot reopen a finished room (tested) |
 | Cleanup called from `completeCall` | Separate function triggered by `ENDING`, with automatic retry on Firebase | A LiveKit fault cannot affect completion or the EMA |
 | App disconnects if the camera fails | App stays connected and explains | The person can still see and hear |
-| `completeCall` for any doctor | Only the doctor in that call | Guide section 7.1 |
+| `completeCall` for any doctor | Only the doctor and the patient in that call | Guide section 7.1; the patient was added at the owner's request |
 
 ## Test results
 
@@ -34,10 +35,12 @@ Implements `TeleQueue_FYP2_Step_05_LiveKit_Video_Consultation.md` v1.0.
 | VID-T03 Other patient denied | Pass | Backend |
 | VID-T04 Other accounts denied | Pass | Backend |
 | VID-T05 Second `callNext` rejected | Pass | Backend |
-| VID-T06 Doctor and patient in one room | **Partly** | iOS simulator with a second participant in Chrome using a fake camera. Audio both ways, video received by the app. On the Android emulator, video was sent both ways. Two devices still to do |
-| VID-T07 Microphone and camera controls | Pass | iOS: microphone. Android emulator: microphone and simulated camera, no server change. A real camera is still worth checking |
+| VID-T06 Doctor and patient in one room | Pass | iOS simulator with a second participant in Chrome using a fake camera. Audio both ways, video received by the app. On the Android emulator, video was sent both ways. On two real iPhones, both connected and both sent audio and camera video. The tester confirmed that each could see and hear the other |
+| VID-T07 Microphone and camera controls | Pass | iOS: microphone. Android emulator: microphone and simulated camera, no server change. Real iPhone: Switch Camera |
 | VID-T08 Patient drops out, call stays active | Pass | iOS |
-| VID-T09 Doctor leaves and rejoins | Pass | iOS |
+| VID-T09 Doctor leaves and rejoins | Pass | iOS, before hanging up completed the call. Going back and rejoining now passes in app tests; not yet repeated on a device |
+| Call time starts only when both are connected, once | Pass | Backend, with two browsers in one LiveKit room; app tests. Not yet on a device |
+| Either person hangs up: one completion, nobody else can | Pass | Backend, app tests. Not yet on a device |
 | VID-T10 Completion: one CALL_END, one EMA update | Pass | Backend, iOS |
 | VID-T11 Repeated completion does nothing | Pass | Backend |
 | VID-T12 Approval does not interrupt the call | Pass | Backend, iOS |

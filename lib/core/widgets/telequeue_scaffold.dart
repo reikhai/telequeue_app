@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -27,9 +28,12 @@ class PageBody extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
             child: _narrow(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
+              // Scrolling then moves the page instead of drawing it again.
+              RepaintBoundary(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
               ),
             ),
           ),
@@ -80,14 +84,16 @@ class ShellTab {
   final Widget body;
 }
 
-/// A role's home: tabs along the bottom, each keeping its own state.
-class TeleQueueShell extends StatelessWidget {
+/// A role's home: tabs along the bottom, each keeping its own state. A tab is
+/// built when first opened, and its animations and clocks rest while hidden.
+class TeleQueueShell extends StatefulWidget {
   const TeleQueueShell({
     super.key,
     required this.tabs,
     required this.selected,
     required this.onSelected,
     this.trailing,
+    this.banner,
   });
   final List<ShellTab> tabs;
   final int selected;
@@ -96,63 +102,132 @@ class TeleQueueShell extends StatelessWidget {
   /// Shown at the right of the header.
   final Widget? trailing;
 
+  /// Stays at the very top of every tab.
+  final Widget? banner;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: tabs[selected].title == null
-        ? null
-        : AppBar(
-            title: Text(tabs[selected].title!),
-            actions: [
-              if (trailing != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 20),
-                  child: trailing,
-                ),
-            ],
+  State<TeleQueueShell> createState() => _TeleQueueShellState();
+}
+
+class _TeleQueueShellState extends State<TeleQueueShell> {
+  final _opened = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final TeleQueueShell(:banner, :selected) = widget;
+    _opened.add(selected);
+    final page = _page();
+    // Always the same tree, so the tabs keep their state as this comes and goes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Home has no app bar to turn the time dark again after a purple page.
+      value: SystemUiOverlayStyle.dark,
+      child: Column(
+        children: [
+          banner ?? const SizedBox.shrink(),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: banner != null,
+              child: page,
+            ),
           ),
-    body: IndexedStack(
-      index: selected,
-      children: [for (final tab in tabs) tab.body],
-    ),
-    bottomNavigationBar: DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
+        ],
       ),
-      child: NavigationBar(
-        height: 68,
-        selectedIndex: selected,
-        onDestinationSelected: onSelected,
-        destinations: [
-          for (final tab in tabs)
-            NavigationDestination(
-              icon: Icon(tab.icon),
-              selectedIcon: Icon(tab.selectedIcon, color: AppColors.primary),
-              label: tab.label,
+    );
+  }
+
+  Widget _page() {
+    final TeleQueueShell(:tabs, :selected, :trailing) = widget;
+    return Scaffold(
+      appBar: tabs[selected].title == null
+          ? null
+          : AppBar(
+              title: Text(tabs[selected].title!),
+              actions: [
+                if (trailing != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 20),
+                    child: trailing,
+                  ),
+              ],
+            ),
+      body: IndexedStack(
+        index: selected,
+        children: [
+          for (final (i, tab) in tabs.indexed)
+            TickerMode(
+              enabled: i == selected,
+              child: _opened.contains(i) ? tab.body : const SizedBox.shrink(),
             ),
         ],
       ),
-    ),
-  );
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: NavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: widget.onSelected,
+          destinations: [
+            for (final tab in tabs)
+              NavigationDestination(
+                icon: Icon(tab.icon),
+                selectedIcon: Icon(tab.selectedIcon, color: AppColors.primary),
+                label: tab.label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The top of a home tab.
 class Greeting extends StatelessWidget {
-  const Greeting({super.key, required this.title, this.trailing});
+  const Greeting({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+  });
   final String title;
+  final String subtitle;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 24),
+    padding: const EdgeInsets.only(top: 20, bottom: 20),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
         ),
         if (trailing != null) ...[const SizedBox(width: 12), trailing!],
       ],
     ),
+  );
+}
+
+/// The heading of one part of a page.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 12),
+    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
   );
 }
 

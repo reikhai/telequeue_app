@@ -37,12 +37,6 @@ Widget _gradientBackground(
         child: child,
       );
 
-/// A filled red button, for confirming something that is given up.
-final dangerFilledStyle = FilledButton.styleFrom(
-  backgroundColor: AppColors.danger,
-  backgroundBuilder: (context, states, child) => child!,
-);
-
 /// For actions that give something up, such as leaving the queue.
 final dangerOutlinedStyle = OutlinedButton.styleFrom(
   foregroundColor: AppColors.danger,
@@ -51,6 +45,9 @@ final dangerOutlinedStyle = OutlinedButton.styleFrom(
 
 final teleQueueTheme = ThemeData(
   useMaterial3: true,
+  // A touch dims what is touched, as on an iPhone. No ripples.
+  splashFactory: NoSplash.splashFactory,
+  highlightColor: AppColors.primary.withValues(alpha: 0.08),
   scaffoldBackgroundColor: AppColors.background,
   colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
     primary: AppColors.primary,
@@ -125,13 +122,19 @@ final teleQueueTheme = ThemeData(
     style: IconButton.styleFrom(shape: _buttonShape),
   ),
   navigationBarTheme: NavigationBarThemeData(
-    indicatorShape: _buttonShape,
-    backgroundColor: AppColors.surface,
-    indicatorColor: AppColors.primarySoft,
-    surfaceTintColor: Colors.transparent,
-  ),
-  dialogTheme: DialogThemeData(
-    shape: _buttonShape,
+    // The chosen tab is purple, with no shape behind it.
+    height: 60,
+    indicatorColor: Colors.transparent,
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    labelTextStyle: WidgetStateProperty.resolveWith(
+      (states) => TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: states.contains(WidgetState.selected)
+            ? AppColors.primary
+            : AppColors.textSecondary,
+      ),
+    ),
     backgroundColor: AppColors.surface,
     surfaceTintColor: Colors.transparent,
   ),

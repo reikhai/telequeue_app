@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/doctor_illustration.dart';
 import '../../../core/widgets/feedback_banner.dart';
 import '../../../core/widgets/queue_actions.dart';
-import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import '../../../services/queue_service.dart';
 import '../patient_feed.dart';
 import 'doctor_listing_screen.dart';
+import 'waiting_stats.dart';
 
 /// The chosen doctor, and joining their queue. A patient who is already in the
 /// queue is sent to it instead.
@@ -63,15 +66,26 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen>
     return TeleQueueScaffold(
       title: 'Doctor Details',
       children: [
-        const SizedBox(height: 16),
-        const Center(child: DoctorAvatar(radius: 44)),
-        const SizedBox(height: 16),
+        Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.only(top: 12),
+          decoration: BoxDecoration(
+            gradient: brandGradient,
+            borderRadius: BorderRadius.circular(cornerRadius),
+          ),
+          child: const Center(child: DoctorIllustration(width: 160)),
+        ),
         Text(
           '$doctorName — Demo Doctor',
           textAlign: TextAlign.center,
-          style: text.titleLarge,
+          style: text.headlineSmall,
         ),
-        const Text('$doctorSpecialty (simulated)', textAlign: TextAlign.center),
+        const SizedBox(height: 2),
+        const Text(
+          '$doctorSpecialty (simulated)',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
         const SizedBox(height: 24),
         ListenableBuilder(
           listenable: widget.feed,
@@ -91,26 +105,18 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!feed.hasLiveSummary) const OfflineNotice(),
-                DetailRow(
-                  icon: Icons.groups_outlined,
-                  label: 'Patients waiting',
-                  value: Text(waitingPreview(feed)),
-                ),
-                DetailRow(
-                  icon: Icons.schedule,
-                  label: 'Estimated wait',
-                  value: Text(waitPreview(feed)),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'The estimate may change. This test queue does not provide '
-                  'medical treatment.',
-                  textAlign: TextAlign.center,
-                ),
+                WaitingStats(feed: feed),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: isJoining ? null : _join,
                   child: BusyLabel('Join Queue', busy: isJoining),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'The estimate may change. This test queue does not provide '
+                  'medical treatment.',
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall,
                 ),
               ],
             );

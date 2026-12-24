@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/page_intro.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 
@@ -14,16 +15,18 @@ class EmergencyHelpScreen extends StatelessWidget {
   Widget build(BuildContext context) => TeleQueueScaffold(
     title: 'Emergency Help',
     children: [
-      const FeedbackBanner(
-        'TeleQueue cannot help in an emergency.',
-        kind: FeedbackKind.error,
-      ),
-      const TeleQueueCard(
-        child: Text(
-          'Contact your local emergency services now, or go to the nearest '
-          'emergency department. Do not wait in this queue.\n\n'
-          'This app will not contact anyone for you.',
+      const PageIntro(
+        picture: IconBadge(
+          Icons.emergency_outlined,
+          size: 120,
+          color: AppColors.danger,
+          background: AppColors.dangerSoft,
         ),
+        title: 'TeleQueue cannot help in an emergency.',
+        detail:
+            'Contact your local emergency services now, or go to the nearest '
+            'emergency department. Do not wait in this queue.\n\n'
+            'This app will not contact anyone for you.',
       ),
       OutlinedButton(
         onPressed: () {

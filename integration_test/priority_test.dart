@@ -47,7 +47,7 @@ void main() {
     await waitFor(tester, find.text('Pending review'));
     await goBack();
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('≈ 10 min'), findsOneWidget);
+    expect(countdownFrom(10), findsOneWidget);
     await shot(tester, 'p2_pending_order_unchanged');
 
     // PR-T09: Emergency Help is guidance only.
@@ -78,7 +78,7 @@ void main() {
     await switchTo('Patient B');
     await waitFor(tester, find.text('Approved'));
     expect(find.text('1'), findsOneWidget);
-    expect(find.text('≈ 0 min'), findsOneWidget);
+    expect(find.text("You're next"), findsOneWidget);
     await shot(tester, 'p6_patient_approved');
 
     // PR-T04: C is rejected and keeps the normal place.
@@ -95,8 +95,7 @@ void main() {
     await shot(tester, 'p7_doctor_rejected');
 
     // PR-T05: D is approved during B's call. The call is not interrupted.
-    await tapText(tester, 'Call Next');
-    await waitFor(tester, find.text('In call'));
+    await callNextFromQueue(tester);
     await waitFor(tester, find.text('Current Queue (2)'));
     await callAs(d, 'joinQueue');
     await callAs(d, 'requestPriority');

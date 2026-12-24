@@ -7,6 +7,7 @@ import 'firebase_options.dart';
 import 'services/account_service.dart';
 import 'services/priority_service.dart';
 import 'services/queue_service.dart';
+import 'services/sample_mc_service.dart';
 import 'services/video_service.dart';
 
 Future<void> main() async {
@@ -19,6 +20,7 @@ Future<void> main() async {
       queue: FirebaseQueueService(),
       priority: FirebasePriorityService(),
       video: LiveKitVideoService(),
+      sampleMc: FirebaseSampleMcService(),
     ),
   );
 }

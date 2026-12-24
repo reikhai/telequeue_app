@@ -1,0 +1,17 @@
+Two real iPhones, one video consultation (P001), 22 December 2026
+Local Firebase emulators and LiveKit 1.14.1 on the Mac, all on one Wi-Fi network.
+Synthetic accounts only. Taken from the LiveKit server log.
+
+22:04:23  doctor  (iPhone 11, iOS 27.0.1) connected over UDP
+22:04:23  patient (iPhone 13 Pro Max, iOS 27.3) connected over UDP
+22:04:26  patient (iPhone 13 Pro Max, iOS 27.3) sent audio
+22:04:26  doctor  (iPhone 11, iOS 27.0.1) sent audio
+22:04:28  patient (iPhone 13 Pro Max, iOS 27.3) sent video
+22:04:29  doctor  (iPhone 11, iOS 27.0.1) sent video
+22:05:21  doctor  (iPhone 11, iOS 27.0.1) left
+22:05:21  patient (iPhone 13 Pro Max, iOS 27.3) left
+22:05:21  room deleted after Complete Consultation
+
+Stored result: consultation 1.18 minutes, mediaStatus CLOSED, entry COMPLETED.
+Switch Camera: works on a real phone (reported by the tester; the log does not show it).
+Picture and sound: each person could see and hear the other (reported by the tester).

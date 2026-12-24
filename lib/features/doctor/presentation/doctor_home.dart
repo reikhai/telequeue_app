@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/home_hero.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
@@ -24,6 +25,7 @@ class DoctorHome extends StatelessWidget {
     children: [
       Greeting(
         title: 'Hello, Test Doctor',
+        subtitle: 'Your simulated clinic',
         trailing: feed.isReady && !feed.isLive
             ? const StatusChip.connection(isLive: false)
             : null,
@@ -32,16 +34,16 @@ class DoctorHome extends StatelessWidget {
         QueueLoading(failed: feed.failed)
       else ...[
         if (!feed.isLive) const OfflineNotice(),
+        HomeHero(
+          title: 'Queue Management',
+          subtitle:
+              '${feed.activeEntryId == null ? '' : 'In call · '}'
+              '${feed.waiting.length} waiting',
+          action: 'Open Queue',
+          onTap: onQueue,
+        ),
+        const SectionTitle('Tools'),
         FeatureGrid(
-          main: FeatureTile(
-            icon: Icons.groups_outlined,
-            title: 'Queue Management',
-            subtitle:
-                '${feed.activeEntryId == null ? '' : 'In call · '}'
-                '${feed.waiting.length} waiting',
-            isMain: true,
-            onTap: onQueue,
-          ),
           tiles: [
             FeatureTile(
               icon: Icons.verified_user_outlined,

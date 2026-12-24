@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/page_intro.dart';
+import '../../../core/widgets/pulse_dot.dart';
 import '../../../core/widgets/queue_actions.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_card.dart';
@@ -21,10 +23,14 @@ class DoctorQueue extends StatefulWidget {
     required this.feed,
     required this.queue,
     required this.video,
+    required this.onSampleMc,
   });
   final DoctorFeed feed;
   final QueueService queue;
   final VideoService video;
+
+  /// Opens the sample certificate of a completed consultation.
+  final ValueChanged<QueueEntry> onSampleMc;
 
   @override
   State<DoctorQueue> createState() => _DoctorQueueState();
@@ -33,6 +39,23 @@ class DoctorQueue extends StatefulWidget {
 class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
   void _open(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+  void _openVideo(String entryId) => _open(
+    VideoCallScreen(
+      entryId: entryId,
+      queue: widget.queue,
+      video: widget.video,
+      isDoctor: true,
+      onSampleMc: widget.onSampleMc,
+    ),
+  );
+
+  /// Calls the next patient and goes straight to the video with them.
+  Future<void> _callNext() async {
+    String? entryId;
+    await run(() async => entryId = await widget.queue.callNext());
+    if (entryId != null && mounted) _openVideo(entryId!);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +69,7 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
       footer: activeEntryId != null
           ? null
           : FilledButton(
-              onPressed: canAct && feed.waiting.isNotEmpty
-                  ? () => run(widget.queue.callNext)
-                  : null,
+              onPressed: canAct && feed.waiting.isNotEmpty ? _callNext : null,
               child: BusyLabel('Call Next', busy: busy),
             ),
       children: [
@@ -57,42 +78,35 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
         if (activeEntryId != null) _active(activeEntryId, canAct),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            'Current Queue (${feed.waiting.length})',
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  'Current Queue (${feed.waiting.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 6),
+              PulseDot(isLive: feed.isLive),
+            ],
           ),
         ),
         if (feed.waiting.isEmpty)
-          const TeleQueueCard(child: Text('No patients waiting.')),
+          const PageIntro(
+            picture: IconBadge(Icons.groups_outlined, size: 96),
+            title: 'No patients waiting.',
+          ),
         for (final entry in feed.waiting)
           _QueueEntryTile(
             key: ValueKey(entry.id),
             entry: entry,
             reviewStatus: feed.requestOf(entry)?.status,
           ),
-        if (feed.model case final model?)
-          // Both methods, for the project's comparison. Closed until needed.
-          DetailsTile(
-            key: const ValueKey('prediction'), // stays open as calls change
-            title: 'Prediction details',
-            child: Text(
-              [
-                'EMA average: ${model.emaMeanMin.toStringAsFixed(1)} min',
-                'Fixed average: ${model.baselineMeanMin.toStringAsFixed(1)} min',
-                'Alpha: ${model.alpha}',
-                'Completed calls: ${model.completedCallCount}',
-                for (final entry in feed.waiting)
-                  '${entry.label}: EMA ${wholeMinutes(entry.etaEmaMinutes)}, '
-                      'fixed ${wholeMinutes(entry.etaFixedMinutes)}',
-              ].join('\n'),
-            ),
-          ),
       ],
     );
   }
 
   Widget _active(String entryId, bool canAct) => TeleQueueCard(
-    color: AppColors.primarySoft,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -109,18 +123,9 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
             const StatusChip.inCall(),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: canAct
-              ? () => _open(
-                  VideoCallScreen(
-                    entryId: entryId,
-                    queue: widget.queue,
-                    video: widget.video,
-                    isDoctor: true,
-                  ),
-                )
-              : null,
+          onPressed: canAct ? () => _openVideo(entryId) : null,
           icon: const Icon(Icons.videocam_outlined),
           label: const Text('Join Simulated Video'),
         ),
@@ -131,6 +136,7 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
                   CompleteConsultationScreen(
                     entryId: entryId,
                     queue: widget.queue,
+                    onSampleMc: widget.onSampleMc,
                   ),
                 )
               : null,
@@ -182,9 +188,17 @@ class _QueueEntryTile extends StatelessWidget {
         : reviewStatus == 'APPROVED'
         ? null
         : reviewStatus;
+    // Large text needs the end of the row too.
+    final isLarge = hasLargeText(context);
+    final wait = Text(
+      '≈ ${wholeMinutes(entry.etaEmaMinutes)}',
+      semanticsLabel: 'Waits about ${wholeMinutes(entry.etaEmaMinutes)}',
+      style: const TextStyle(
+        fontWeight: FontWeight.w600,
+        color: AppColors.primaryDark,
+      ),
+    );
     return TeleQueueCard(
-      // Backs up the Approved chip; never the only sign.
-      color: entry.isApproved ? AppColors.prioritySoft : AppColors.surface,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -214,10 +228,12 @@ class _QueueEntryTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${joined == null ? 'Joined just now' : 'Joined ${TimeOfDay.fromDateTime(joined).format(context)}'}'
-                  ' · ≈ ${wholeMinutes(entry.etaEmaMinutes)} wait',
+                  joined == null
+                      ? 'Joined just now'
+                      : 'Joined ${TimeOfDay.fromDateTime(joined).format(context)}',
                   style: text.bodySmall,
                 ),
+                if (isLarge) wait,
                 if (status != null) ...[
                   const SizedBox(height: 8),
                   entry.isApproved
@@ -227,6 +243,7 @@ class _QueueEntryTile extends StatelessWidget {
               ],
             ),
           ),
+          if (!isLarge) ...[const SizedBox(width: 12), wait],
         ],
       ),
     );

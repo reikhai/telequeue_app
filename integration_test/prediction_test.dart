@@ -7,6 +7,26 @@ import 'package:telequeue_app/core/widgets/feedback_banner.dart';
 
 import 'helpers.dart';
 
+/// The server's model, which the app does not show. Read as the doctor.
+Future<Map<String, dynamic>> model() async {
+  final state = await FirebaseFirestore.instance
+      .doc('systemState/mainDoctor')
+      .get();
+  return state.data()!['prediction'] as Map<String, dynamic>;
+}
+
+/// Both estimates of the last person waiting, in whole minutes: EMA, fixed.
+Future<(int, int)> lastEstimates() async {
+  final waiting = await FirebaseFirestore.instance
+      .collection('queueEntries')
+      .where('state', isEqualTo: 'WAITING')
+      .orderBy('position')
+      .get();
+  final last = waiting.docs.last.data();
+  int minutes(String field) => ((last[field] as num) - 1e-6).ceil();
+  return (minutes('etaEmaMinutes'), minutes('etaFixedMinutes'));
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -24,34 +44,35 @@ void main() {
 
     // ETA-01: idle doctor, both methods agree.
     await signIn(tester, 'Simulated Doctor');
-    await tapText(tester, 'Prediction details');
-    await waitFor(tester, find.textContaining('EMA 20 min, fixed 20 min'));
-    await waitFor(tester, find.textContaining('EMA average: 10.0 min'));
+    await openTab(tester, 'Queue');
+    await waitFor(tester, find.text('≈ 20 min'));
+    expect(await lastEstimates(), (20, 20));
+    expect((await model())['emaMeanMin'], closeTo(10, 0.05));
     await shot(tester, 'e1_doctor_idle');
 
     // ETA-02: 4 minutes into A's call, B waits about 6 more.
-    await tapText(tester, 'Call Next');
-    await waitFor(tester, find.text('In call'));
+    await callNextFromQueue(tester);
     // A few seconds over, in case the device's clock runs ahead.
     await backdateCall(const Duration(minutes: 4, seconds: 5));
     await callAs(d, 'joinQueue');
-    await waitFor(tester, find.textContaining('EMA 6 min, fixed 6 min'));
+    await waitFor(tester, find.text('≈ 6 min'));
     await shot(tester, 'e2_doctor_active_call');
 
     // ETA-03: a call of just under 20 minutes moves the EMA to about 11.
     await backdateCall(const Duration(minutes: 19, seconds: 50));
     await completeConsultation(tester);
     await tapText(tester, 'Return to Queue');
-    await waitFor(tester, find.textContaining('EMA average: 11.0 min'));
-    await waitFor(tester, find.textContaining('EMA 22 min, fixed 20 min'));
-    expect(find.textContaining('Completed calls: 1'), findsOneWidget);
+    await waitFor(tester, find.text('≈ 22 min'));
+    expect(await lastEstimates(), (22, 20));
+    expect((await model())['emaMeanMin'], closeTo(11, 0.05));
+    expect((await model())['completedCallCount'], 1);
     await shot(tester, 'e3_doctor_ema_updated');
 
     // The patient sees the EMA estimate only.
     await signOut(tester);
     await signIn(tester, 'Patient D');
-    await waitFor(tester, find.text('≈ 22 min'));
-    expect(find.text('≈ 20 min'), findsNothing);
+    await waitFor(tester, countdownFrom(22));
+    expect(countdownFrom(20), findsNothing);
     expect(find.textContaining('Last updated'), findsOneWidget);
     await shot(tester, 'e4_patient_estimate');
 
@@ -64,7 +85,7 @@ void main() {
     // ETA-05: asking changes nothing. ETA-06: approval does.
     final response = await callAs(d, 'requestPriority');
     await waitFor(tester, find.text('Pending review'));
-    expect(find.text('≈ 22 min'), findsOneWidget);
+    expect(countdownFrom(22), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     await shot(tester, 'e6_patient_pending');
     await callAs(doctor, 'reviewPriority', {
@@ -72,7 +93,7 @@ void main() {
       'decision': 'APPROVED',
     });
     await waitFor(tester, find.text('Approved'));
-    await waitFor(tester, find.text('≈ 0 min'));
+    await waitFor(tester, find.text("You're next"));
     expect(find.text('1'), findsOneWidget);
     await shot(tester, 'e7_patient_approved');
 

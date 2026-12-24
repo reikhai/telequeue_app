@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/widgets/feedback_banner.dart';
+import '../core/widgets/spinner.dart';
 import '../core/widgets/telequeue_scaffold.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/doctor/presentation/doctor_shell.dart';
@@ -8,7 +9,9 @@ import '../features/patient/presentation/patient_shell.dart';
 import '../services/account_service.dart';
 import '../services/priority_service.dart';
 import '../services/queue_service.dart';
+import '../services/sample_mc_service.dart';
 import '../services/video_service.dart';
+import 'splash_screen.dart';
 
 /// Shows the login screen when signed out, otherwise the user's role home.
 class AuthGate extends StatefulWidget {
@@ -18,11 +21,13 @@ class AuthGate extends StatefulWidget {
     required this.queue,
     required this.priority,
     required this.video,
+    required this.sampleMc,
   });
   final AccountService accounts;
   final QueueService queue;
   final PriorityService priority;
   final VideoService video;
+  final SampleMcService sampleMc;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -32,23 +37,31 @@ class _AuthGateState extends State<AuthGate> {
   // Created once, so that rebuilds do not resubscribe.
   late final Stream<String?> _uidChanges = widget.accounts.uidChanges;
 
+  /// Whether the app is still opening, so that the splash screen stays up.
+  bool _isLaunching = true;
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<String?>(
       stream: _uidChanges,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const LoadingScreen();
+          return const SplashScreen();
         }
         final uid = snapshot.data;
-        if (uid == null) return LoginScreen(accounts: widget.accounts);
+        if (uid == null) {
+          _isLaunching = false;
+          return LoginScreen(accounts: widget.accounts);
+        }
         return RoleGate(
           key: ValueKey(uid),
           uid: uid,
+          isLaunching: _isLaunching,
           accounts: widget.accounts,
           queue: widget.queue,
           priority: widget.priority,
           video: widget.video,
+          sampleMc: widget.sampleMc,
         );
       },
     );
@@ -61,16 +74,22 @@ class RoleGate extends StatefulWidget {
   const RoleGate({
     super.key,
     required this.uid,
+    required this.isLaunching,
     required this.accounts,
     required this.queue,
     required this.priority,
     required this.video,
+    required this.sampleMc,
   });
   final String uid;
+
+  /// Whether this follows the splash screen and not the login screen.
+  final bool isLaunching;
   final AccountService accounts;
   final QueueService queue;
   final PriorityService priority;
   final VideoService video;
+  final SampleMcService sampleMc;
 
   @override
   State<RoleGate> createState() => _RoleGateState();
@@ -87,7 +106,9 @@ class _RoleGateState extends State<RoleGate> {
       future: _role,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const LoadingScreen();
+          return widget.isLaunching
+              ? const SplashScreen()
+              : const LoadingScreen();
         }
         if (snapshot.data == null) {
           return StatusScreen(
@@ -102,12 +123,14 @@ class _RoleGateState extends State<RoleGate> {
             queue: widget.queue,
             priority: widget.priority,
             video: widget.video,
+            sampleMc: widget.sampleMc,
             onSignOut: signOut,
           ),
           'DOCTOR' => DoctorShell(
             queue: widget.queue,
             priority: widget.priority,
             video: widget.video,
+            sampleMc: widget.sampleMc,
             onSignOut: signOut,
           ),
           _ => StatusScreen(
@@ -144,5 +167,5 @@ class LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+      const Scaffold(body: Center(child: Spinner()));
 }

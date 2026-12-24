@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AppColors.primary and primaryDark. -->
+<resources>
+    <color name="brand">#7044D5</color>
+    <color name="brand_dark">#5631B0</color>
+</resources>

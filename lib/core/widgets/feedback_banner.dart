@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'spinner.dart';
 
-enum FeedbackKind { info, success, warning, error }
+enum FeedbackKind { info, warning, error }
 
 class FeedbackBanner extends StatelessWidget {
   const FeedbackBanner(this.text, {super.key, this.kind = FeedbackKind.info});
@@ -17,11 +18,6 @@ class FeedbackBanner extends StatelessWidget {
         Icons.info_outline,
         AppColors.onInfoSoft,
         AppColors.infoSoft,
-      ),
-      FeedbackKind.success => (
-        Icons.check_circle_outline,
-        AppColors.onSuccessSoft,
-        AppColors.successSoft,
       ),
       FeedbackKind.warning => (
         Icons.wifi_off,
@@ -69,24 +65,25 @@ class OfflineNotice extends StatelessWidget {
   );
 }
 
-/// Shown until the queue has loaded, or when it could not be read.
+/// Shown until the queue, or something else, has loaded, or when it could not be read.
 class QueueLoading extends StatelessWidget {
-  const QueueLoading({super.key, this.failed = false});
+  const QueueLoading({super.key, this.what = 'queue', this.failed = false});
+  final String what;
   final bool failed;
 
   @override
   Widget build(BuildContext context) => failed
-      ? const FeedbackBanner(
-          'Could not load the queue. Sign out and try again.',
+      ? FeedbackBanner(
+          'Could not load the $what. Sign out and try again.',
           kind: FeedbackKind.error,
         )
-      : const Padding(
-          padding: EdgeInsets.all(32),
+      : Padding(
+          padding: const EdgeInsets.all(32),
           child: Column(
             children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Connecting to the queue...'),
+              const Spinner(),
+              const SizedBox(height: 16),
+              Text('Loading the $what...'),
             ],
           ),
         );

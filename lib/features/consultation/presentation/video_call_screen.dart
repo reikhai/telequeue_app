@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/doctor_illustration.dart';
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/queue_actions.dart';
+import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import '../../../services/queue_service.dart';
 import '../../../services/video_service.dart';
 import '../../doctor/presentation/complete_consultation.dart';
 
-/// The simulated video room. Leaving this page only leaves the media; only the
-/// doctor's Complete Consultation ends the call.
+/// The simulated video room. Hanging up, by either person, completes the
+/// consultation. Losing the connection or going back does not.
 class VideoCallScreen extends StatefulWidget {
   const VideoCallScreen({
     super.key,
@@ -19,6 +22,7 @@ class VideoCallScreen extends StatefulWidget {
     required this.queue,
     required this.video,
     required this.isDoctor,
+    this.onSampleMc,
   });
   final String entryId;
   final QueueService queue;
@@ -27,62 +31,98 @@ class VideoCallScreen extends StatefulWidget {
   /// For display only. The server checks the role for every action.
   final bool isDoctor;
 
+  /// Doctor only: opens the sample certificate after the call.
+  final ValueChanged<QueueEntry>? onSampleMc;
+
   @override
   State<VideoCallScreen> createState() => _VideoCallScreenState();
 }
 
-class _VideoCallScreenState extends State<VideoCallScreen> {
+class _VideoCallScreenState extends State<VideoCallScreen> with QueueActions {
   late final VideoSession _session = widget.video.open(widget.entryId);
   late final StreamSubscription<Live<QueueEntry?>> _entry;
   QueueEntry? _latest;
+  bool _isLive = false;
+
+  /// The server accepted the completion; its result is on the way.
+  bool _ending = false;
   bool _completed = false;
+  bool _isMarking = false;
+  Timer? _markAgain;
 
   @override
   void initState() {
     super.initState();
-    _session.connect();
+    _session
+      ..addListener(_startClock)
+      ..connect();
     // The database, not the video connection, says when the call is over.
     _entry = widget.queue.myEntry(widget.entryId).listen((live) {
       final entry = live.value;
       if (entry == null || _completed) return;
       setState(() {
         _latest = entry;
+        _isLive = live.isLive;
         _completed = entry.state == 'COMPLETED';
       });
-      if (_completed) _session.leave();
+      if (_completed) {
+        _session.leave();
+      } else {
+        _startClock();
+      }
     }, onError: (_) {});
   }
 
   @override
   void dispose() {
+    _markAgain?.cancel();
     _entry.cancel();
     _session.dispose();
     super.dispose();
   }
 
-  void _openCompletion() => Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) => CompleteConsultationScreen(
-        entryId: widget.entryId,
-        queue: widget.queue,
-      ),
-    ),
-  );
+  /// Has the server start the clock once both are here. Either phone may ask
+  /// first, and it asks again until the saved time arrives.
+  Future<void> _startClock() async {
+    bool isNeeded() =>
+        mounted &&
+        _session.status == VideoStatus.connected &&
+        _session.otherJoined &&
+        _latest?.state == 'IN_CALL' &&
+        _latest?.callConnectedAt == null;
+    if (_isMarking || !isNeeded()) return;
+    _isMarking = true;
+    try {
+      await widget.video.markConnected(widget.entryId);
+    } catch (_) {
+      // Only the clock is missing. The call goes on.
+    }
+    _markAgain = Timer(const Duration(seconds: 2), () {
+      _isMarking = false;
+      _startClock();
+    });
+  }
+
+  bool get _isEnding => busy || _ending;
+  bool get _canEnd => !_isEnding && _isLive && _latest?.state == 'IN_CALL';
+
+  /// Ends the call at once, for both. The result replaces the video when the
+  /// server confirms it.
+  Future<void> _complete() async {
+    final done = await run(widget.queue.completeCall);
+    if (done && mounted) setState(() => _ending = true);
+  }
 
   @override
   Widget build(BuildContext context) {
     if (_completed) {
       return TeleQueueScaffold(
-        title: 'Consultation',
+        title: widget.isDoctor ? 'Complete Consultation' : 'Consultation',
         children: [
-          if (widget.isDoctor)
-            CompletionSummary(entry: _latest!)
+          if (widget.onSampleMc case final onSampleMc?)
+            CompletionSummary(entry: _latest!, onSampleMc: onSampleMc)
           else ...[
-            const FeedbackBanner(
-              'Simulated consultation completed',
-              kind: FeedbackKind.success,
-            ),
+            const CompletedIntro(),
             FilledButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Return to Queue'),
@@ -152,8 +192,9 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(
-                        switch (_session.status) {
+                      child: _NoPicture(
+                        isDoctor: widget.isDoctor,
+                        text: switch (_session.status) {
                           VideoStatus.connecting =>
                             'Connecting to the video...',
                           VideoStatus.failed || VideoStatus.lost => 'No video',
@@ -161,13 +202,11 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                             'The other participant\'s camera is off',
                           _ => 'Waiting for other participant',
                         },
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white),
                       ),
                     ),
                   ),
             ),
-            if (_latest?.callStartedAt case final startedAt?)
+            if (_latest?.callConnectedAt case final startedAt?)
               Positioned(
                 left: 12,
                 top: 12,
@@ -237,13 +276,16 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
         FeedbackBanner(_session.deviceError!, kind: FeedbackKind.error),
       if (widget.isDoctor) ...[
         FilledButton(
-          onPressed: _openCompletion,
-          child: const Text('Complete Consultation'),
+          onPressed: _canEnd ? _complete : null,
+          child: BusyLabel('Complete Consultation', busy: _isEnding),
         ),
         const SizedBox(height: 8),
       ],
+      ...errorNotice,
       Text(
-        'Leaving the video does not end the consultation.',
+        _isEnding
+            ? 'Ending the consultation...'
+            : 'Hanging up ends the consultation for both.',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall,
       ),
@@ -283,13 +325,42 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
         ],
         _MediaButton(
           icon: Icons.call_end,
-          label: 'Leave Video',
+          label: 'Hang Up',
           color: AppColors.leaveCall,
-          onTap: () => Navigator.pop(context),
+          onTap: _canEnd ? _complete : null,
         ),
       ],
     );
   }
+}
+
+/// Stands in for the other person's camera.
+class _NoPicture extends StatelessWidget {
+  const _NoPicture({required this.isDoctor, required this.text});
+
+  /// Whether this phone is the doctor's, so the other person is the patient.
+  final bool isDoctor;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: isDoctor
+              ? const IconBadge(Icons.person, size: 104)
+              : const DoctorAvatar(radius: 52),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A square control on the picture. Its name is read aloud, and shown on a
@@ -303,7 +374,7 @@ class _MediaButton extends StatelessWidget {
   });
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color color;
 
   @override
@@ -314,6 +385,8 @@ class _MediaButton extends StatelessWidget {
     style: IconButton.styleFrom(
       backgroundColor: color,
       foregroundColor: Colors.white,
+      disabledBackgroundColor: AppColors.videoControl,
+      disabledForegroundColor: Colors.white54,
       fixedSize: const Size.square(54),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(cornerRadius),

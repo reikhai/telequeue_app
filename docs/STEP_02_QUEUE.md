@@ -25,7 +25,7 @@ Still open, from guide note 6: request IDs for safe retries are not added. A rep
 | S02-T03 Order A, B, C; also 8 simultaneous joins | Pass | Backend |
 | S02-T04 B cancels, C moves up | Pass | Backend, devices |
 | S02-T05 Cannot cancel another patient's entry | Pass | Backend |
-| S02-T06 Patient denied `callNext` and `completeCall` | Pass | Backend |
+| S02-T06 Patient denied `callNext`, and `completeCall` for a call they are not in | Pass | Backend |
 | S02-T07 First WAITING becomes IN_CALL | Pass | Backend, devices |
 | S02-T08 Second call rejected while active | Pass | Backend |
 | S02-T09 Completed with times and duration | Pass | Backend, devices |

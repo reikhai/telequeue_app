@@ -130,7 +130,7 @@ The supplied 6 tests are kept and pass. `S06-example.json` is kept as an example
 | FIFO queue | Pass | Server tests S02-T01 to T13; iOS flow |
 | Priority Review | PR-T01 to PR-T10 pass | Server tests; iOS flow; PR-T10 is the S06 result above |
 | Prediction | ETA-01 to ETA-16 pass, plus parity | Model and server tests; replay tests |
-| Video | **18 of 19 pass; VID-T06 partly done** | `docs/STEP_05_VIDEO.md`. Two physical phones still needed |
+| Video | 19 of 19 pass | `docs/STEP_05_VIDEO.md`. VID-T06 done on two real iPhones |
 | Simultaneous actions (guide 10.2) | Pass | S02-T11, S02-X1, PR-T03, PR-T06b, PR-T08, PR-X1, PR-X2, PR-X5, VID-T08, VID-T10, VID-T17 |
 | Replay | 16 of 16 pass | `test_evidence/step06/replay_tests.txt` |
 | Accessibility | Automated checks pass | Contrast, labels and touch size on sign-in, patient queue, Emergency Help, doctor and video screens |

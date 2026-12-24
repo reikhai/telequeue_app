@@ -23,12 +23,12 @@ class QueueEntry {
     required this.arrivalSequence,
     this.position,
     this.etaEmaMinutes,
-    this.etaFixedMinutes,
     this.etaCalculatedAt,
     this.joinedAt,
     this.callStartedAt,
     this.callEndedAt,
-    this.durationMinutes,
+    this.callConnectedAt,
+    this.talkMinutes,
     this.isApproved = false,
     this.priorityRequestId,
   });
@@ -43,15 +43,19 @@ class QueueEntry {
   /// Estimated wait from the adaptive average. This is the one patients see.
   final double? etaEmaMinutes;
 
-  /// Estimated wait from the fixed average, for comparison only.
-  final double? etaFixedMinutes;
   final DateTime? etaCalculatedAt;
   final DateTime? joinedAt;
   final DateTime? callStartedAt;
 
   /// Set by the server when the call is completed.
   final DateTime? callEndedAt;
-  final double? durationMinutes;
+
+  /// When both people were first connected to the video, or null before then.
+  final DateTime? callConnectedAt;
+
+  /// Length of a completed call from [callConnectedAt], or null when they never
+  /// connected. The waiting-time model counts from [callStartedAt] instead.
+  final double? talkMinutes;
 
   /// Whether a doctor approved Priority Review for this entry.
   final bool isApproved;
@@ -65,26 +69,10 @@ class QueueEntry {
 
 /// The doctor's shared state. Patients cannot read it.
 class DoctorState {
-  const DoctorState({this.activeEntryId, this.model});
+  const DoctorState({this.activeEntryId});
 
   /// ID of the entry in a call, or null.
   final String? activeEntryId;
-  final PredictionModel? model;
-}
-
-/// The server's waiting-time model. Read-only: only a completed call moves
-/// [emaMeanMin].
-class PredictionModel {
-  const PredictionModel({
-    required this.baselineMeanMin,
-    required this.emaMeanMin,
-    required this.alpha,
-    required this.completedCallCount,
-  });
-  final double baselineMeanMin;
-  final double emaMeanMin;
-  final double alpha;
-  final int completedCallCount;
 }
 
 /// A value from Firestore. When [isLive] is false it is a saved copy that the
@@ -123,7 +111,9 @@ abstract interface class QueueService {
 
   Future<void> joinQueue();
   Future<void> cancelQueue();
-  Future<void> callNext();
+
+  /// Returns the called entry's ID.
+  Future<String> callNext();
   Future<void> completeCall();
 }
 
@@ -159,18 +149,7 @@ class FirebaseQueueService implements QueueService {
   Stream<Live<DoctorState>> doctorState() =>
       watchDocument('systemState/mainDoctor', (doc) {
         final data = doc.data();
-        final model = data?['prediction'] as Map<String, dynamic>?;
-        return DoctorState(
-          activeEntryId: data?['activeEntryId'] as String?,
-          model: model == null
-              ? null
-              : PredictionModel(
-                  baselineMeanMin: (model['baselineMeanMin'] as num).toDouble(),
-                  emaMeanMin: (model['emaMeanMin'] as num).toDouble(),
-                  alpha: (model['alpha'] as num).toDouble(),
-                  completedCallCount: model['completedCallCount'] as int,
-                ),
-        );
+        return DoctorState(activeEntryId: data?['activeEntryId'] as String?);
       });
 
   @override
@@ -199,18 +178,29 @@ class FirebaseQueueService implements QueueService {
         ], isLive: !query.metadata.isFromCache),
       );
 
+  static double? _talkMinutes(Map<String, dynamic> data) {
+    // Calls from before connection times were saved have only this.
+    if (!data.containsKey('callConnectedAt')) {
+      return (data['durationMinutes'] as num?)?.toDouble();
+    }
+    final connected = data['callConnectedAt'] as Timestamp?;
+    final ended = data['callEndedAt'] as Timestamp?;
+    if (connected == null || ended == null) return null;
+    return ended.toDate().difference(connected.toDate()).inMilliseconds / 60000;
+  }
+
   QueueEntry _toEntry(String id, Map<String, dynamic> data) => QueueEntry(
     id: id,
     state: data['state'] as String,
     arrivalSequence: data['arrivalSequence'] as int,
     position: data['position'] as int?,
     etaEmaMinutes: (data['etaEmaMinutes'] as num?)?.toDouble(),
-    etaFixedMinutes: (data['etaFixedMinutes'] as num?)?.toDouble(),
     etaCalculatedAt: (data['etaCalculatedAt'] as Timestamp?)?.toDate(),
     joinedAt: (data['joinedAt'] as Timestamp?)?.toDate(),
     callStartedAt: (data['callStartedAt'] as Timestamp?)?.toDate(),
     callEndedAt: (data['callEndedAt'] as Timestamp?)?.toDate(),
-    durationMinutes: (data['durationMinutes'] as num?)?.toDouble(),
+    callConnectedAt: (data['callConnectedAt'] as Timestamp?)?.toDate(),
+    talkMinutes: _talkMinutes(data),
     isApproved: data['priorityTier'] == 'APPROVED',
     priorityRequestId: data['priorityRequestId'] as String?,
   );
@@ -222,7 +212,8 @@ class FirebaseQueueService implements QueueService {
   Future<void> cancelQueue() => callFunction('cancelQueue');
 
   @override
-  Future<void> callNext() => callFunction('callNext');
+  Future<String> callNext() async =>
+      (await callFunction('callNext') as Map)['entryId'] as String;
 
   @override
   Future<void> completeCall() => callFunction('completeCall');
@@ -252,6 +243,10 @@ Future<Object?> callFunction(String name, [Map<String, Object>? data]) async {
       'permission-denied' ||
       'resource-exhausted' => e.message ?? 'That action is not allowed.',
       'not-found' when name == 'cancelQueue' => 'You are not in the queue.',
+      'invalid-argument' when name == 'issueSampleMc' =>
+        e.message ?? 'Check the form.',
+      _ when name.contains('SampleMc') =>
+        'Could not reach the server. Please try again.',
       _ when name == 'getVideoToken' => 'Video is not available right now.',
       _ => 'Could not reach the queue. Please try again.',
     });

@@ -195,6 +195,21 @@ test('VID-T19 clients cannot write consultations; patients cannot read them', as
   assert.equal((await send('GET', `${DOCS}/consultations/${entryId}`, { token: a.token })).status, 403);
 });
 
+test('the call time cannot start before both people are connected', async () => {
+  const { a, b, doctor, entryId } = await startCall();
+  const mark = (who) => call('markConnected', who, { entryId });
+  assert.equal((await mark(b)).error, 'PERMISSION_DENIED');
+  assert.equal((await mark(null)).error, 'UNAUTHENTICATED');
+  assert.ok((await mark(doctor)).error); // no room yet
+  await video(doctor, entryId);
+  await video(a, entryId);
+  assert.equal((await mark(a)).error, 'FAILED_PRECONDITION'); // allowed in, but not there
+  assert.equal((await entryOf(a)).callConnectedAt, null);
+  await call('completeCall', doctor);
+  assert.equal((await mark(a)).error, 'FAILED_PRECONDITION');
+  assert.equal((await entryOf(a)).callConnectedAt, null);
+});
+
 test('VID-X1 a call from before Step 05 has no room, but can still be completed', async () => {
   const { a, doctor, entryId } = await startCall();
   await send('PATCH', `${DOCS}/consultations/${entryId}?updateMask.fieldPaths=roomName&updateMask.fieldPaths=mediaStatus`, {

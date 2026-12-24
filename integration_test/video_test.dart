@@ -62,21 +62,20 @@ void main() {
     await signIn(tester, 'Simulated Doctor');
     await waitFor(tester, find.text('Current Queue (3)'));
     await tapText(tester, 'Call Next');
-    await waitFor(tester, find.text('With P001'));
-    await waitFor(tester, find.text('Join Simulated Video'));
-    await shot(tester, 'v1_doctor_in_call');
+    // Calling opens the video by itself.
+    await waitFor(tester, find.text('Simulated consultation in progress'));
     final entryA =
         ((await read('systemState/mainDoctor'))['activeEntryId']
                 as Map)['stringValue']
             as String;
-    await tapText(tester, 'Join Simulated Video');
-    await waitFor(tester, find.text('Simulated consultation in progress'));
     await waitFor(tester, find.text('Waiting for other participant'));
     // VID-T16: camera permission is refused, but the call goes on.
     await waitFor(tester, find.textContaining('Camera unavailable'));
     await shot(tester, 'v2_doctor_camera_refused');
     await peerJoins(a, entryA);
     await waitFor(tester, find.byType(VideoTrackRenderer)); // VID-T06
+    // The clock starts now that both are here.
+    await waitFor(tester, find.textContaining(RegExp(r'^\d\d:\d\d:\d\d$')));
     await tester.pump(const Duration(seconds: 2));
     await shot(tester, 'v3_doctor_sees_patient');
 
@@ -105,8 +104,8 @@ void main() {
     expect(await completedCalls(), 0);
     await shot(tester, 'v4_patient_dropped');
 
-    // VID-T09: so does leaving the video, and the doctor can come back.
-    await tapControl(tester, 'Leave Video');
+    // VID-T09: so does going back, and the doctor can come back in.
+    await tester.tap(find.byType(BackButton));
     await waitFor(tester, find.text('In call'));
     expect(await stateOf(entryA), 'IN_CALL');
     await waitFor(tester, find.text('Join Simulated Video'));
@@ -116,8 +115,8 @@ void main() {
     await peerJoins(a, entryA);
     await waitFor(tester, find.byType(VideoTrackRenderer));
 
-    // VID-T10, VID-T14: only the doctor's action completes it, once.
-    await completeConsultation(tester);
+    // VID-T10, VID-T14: only ending it completes it, once.
+    await tapText(tester, 'Complete Consultation');
     await waitFor(tester, find.text('Simulated consultation completed'));
     expect(await stateOf(entryA), 'COMPLETED');
     expect(await completedCalls(), 1);
@@ -142,9 +141,9 @@ void main() {
     final entryC =
         ((await callAs(doctor, 'callNext'))['result'] as Map)['entryId']
             as String;
-    await waitFor(tester, find.text('Doctor called you'));
+    await waitFor(tester, find.text('Incoming video call'));
     await shot(tester, 'v6_patient_called');
-    await tapText(tester, 'Join Simulated Video');
+    await tapText(tester, 'Join Video');
     await waitFor(tester, find.text('Simulated consultation in progress'));
     await peerJoins(doctor, entryC);
     await waitFor(tester, find.byType(VideoTrackRenderer));
@@ -152,8 +151,8 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await shot(tester, 'v7_patient_sees_doctor');
 
-    // The doctor completes on the other device: the patient's video closes.
-    await callAs(doctor, 'completeCall');
+    // The patient hangs up, which completes the consultation for both.
+    await tapControl(tester, 'Hang Up');
     await waitFor(tester, find.text('Simulated consultation completed'));
     expect(find.byType(VideoTrackRenderer), findsNothing);
     await shot(tester, 'v8_patient_completed');

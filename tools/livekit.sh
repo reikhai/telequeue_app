@@ -18,17 +18,30 @@ uses_local_livekit() {
   grep -q '^LIVEKIT_WS_URL=ws://127.0.0.1:7880$' "$secrets_file"
 }
 
+# Set MAC_ADDRESS to the Mac's network address to let a real phone send and
+# receive video too. tools/phone_proxy.mjs carries the rest of its traffic.
 write_livekit_config() {
+  local node_ip=127.0.0.1 interfaces='"lo0"'
+  if [ -n "${MAC_ADDRESS:-}" ]; then
+    local name
+    name=$(ifconfig | awk -v ip="$MAC_ADDRESS" '/^[a-z]/ {n = $1} $1 == "inet" && $2 == ip {sub(":", "", n); print n}')
+    if [ -z "$name" ]; then
+      echo "MAC_ADDRESS=$MAC_ADDRESS is not an address of this Mac" >&2
+      return 1
+    fi
+    node_ip=$MAC_ADDRESS
+    interfaces="\"lo0\", \"$name\""
+  fi
   (umask 077; cat > livekit.local.yaml <<EOF
 port: 7880
 bind_addresses: ["127.0.0.1"]
 rtc:
   tcp_port: 7881
   udp_port: 7882
-  node_ip: 127.0.0.1
+  node_ip: $node_ip
   use_external_ip: false
   enable_loopback_candidate: true
-  interfaces: { includes: ["lo0"] }
+  interfaces: { includes: [$interfaces] }
 room:
   # Only getVideoToken creates rooms, so an old token cannot reopen one.
   auto_create: false

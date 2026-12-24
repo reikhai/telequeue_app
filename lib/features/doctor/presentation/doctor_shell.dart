@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/doctor_illustration.dart';
 import '../../../core/widgets/profile_tab.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import '../../../services/priority_service.dart';
 import '../../../services/queue_service.dart';
+import '../../../services/sample_mc_service.dart';
 import '../../../services/video_service.dart';
 import '../../evaluation/presentation/analytics_screen.dart';
 import '../doctor_feed.dart';
@@ -12,6 +14,7 @@ import 'completed_calls.dart';
 import 'doctor_home.dart';
 import 'doctor_queue.dart';
 import 'doctor_reviews.dart';
+import 'sample_mc_form_screen.dart';
 
 const _homeTab = 0, _queueTab = 1;
 
@@ -22,11 +25,13 @@ class DoctorShell extends StatefulWidget {
     required this.queue,
     required this.priority,
     required this.video,
+    required this.sampleMc,
     required this.onSignOut,
   });
   final QueueService queue;
   final PriorityService priority;
   final VideoService video;
+  final SampleMcService sampleMc;
   final VoidCallback onSignOut;
 
   @override
@@ -47,6 +52,9 @@ class _DoctorShellState extends State<DoctorShell> {
 
   void _open(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+  void _openSampleMc(QueueEntry entry) =>
+      _open(SampleMcFormScreen(entry: entry, sampleMc: widget.sampleMc));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -80,6 +88,7 @@ class _DoctorShellState extends State<DoctorShell> {
             feed: _feed,
             queue: widget.queue,
             video: widget.video,
+            onSampleMc: _openSampleMc,
           ),
         ),
         ShellTab(
@@ -87,14 +96,22 @@ class _DoctorShellState extends State<DoctorShell> {
           title: 'Consultation History',
           icon: Icons.history,
           selectedIcon: Icons.history,
-          body: PageBody(children: [CompletedCalls(queue: widget.queue)]),
+          body: PageBody(
+            children: [
+              CompletedCalls(queue: widget.queue, onSampleMc: _openSampleMc),
+            ],
+          ),
         ),
         ShellTab(
           label: 'Profile',
           title: 'Profile',
           icon: Icons.person_outline,
           selectedIcon: Icons.person,
-          body: ProfileTab(name: 'Test Doctor', onSignOut: widget.onSignOut),
+          body: ProfileTab(
+            picture: const DoctorAvatar(radius: 60),
+            name: 'Test Doctor',
+            onSignOut: widget.onSignOut,
+          ),
         ),
       ],
     ),

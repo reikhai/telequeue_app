@@ -1,18 +1,25 @@
 import 'dart:async';
 import 'dart:ui' show SemanticsAction, Tristate;
 
+import 'package:flutter/cupertino.dart'
+    show CupertinoActionSheet, CupertinoDatePicker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:telequeue_app/core/widgets/pulse_dot.dart';
 import 'package:telequeue_app/app/telequeue_app.dart';
 import 'package:telequeue_app/core/theme/app_theme.dart';
 import 'package:telequeue_app/core/widgets/feedback_banner.dart';
 import 'package:telequeue_app/core/widgets/queue_actions.dart';
 import 'package:telequeue_app/features/auth/presentation/login_screen.dart';
 import 'package:telequeue_app/features/patient/presentation/patient_shell.dart';
+import 'package:telequeue_app/features/patient/presentation/wait_countdown.dart';
 import 'package:telequeue_app/services/account_service.dart';
 import 'package:telequeue_app/services/priority_service.dart';
 import 'package:telequeue_app/services/queue_service.dart';
+import 'package:telequeue_app/services/pdf_files.dart';
+import 'package:telequeue_app/services/ringer.dart';
+import 'package:telequeue_app/services/sample_mc_service.dart';
 import 'package:telequeue_app/services/video_service.dart';
 
 class FakeAccounts implements AccountService {
@@ -96,7 +103,11 @@ class FakeQueue implements QueueService {
   @override
   Future<void> cancelQueue() => _call('cancelQueue');
   @override
-  Future<void> callNext() => _call('callNext');
+  Future<String> callNext() async {
+    await _call('callNext');
+    return 'entry1';
+  }
+
   @override
   Future<void> completeCall() => _call('completeCall');
 }
@@ -136,8 +147,54 @@ class FakePriority implements PriorityService {
       _call('${approve ? 'approve' : 'reject'} $requestId');
 }
 
+class FakeSampleMc implements SampleMcService {
+  final certificate = Feed<SampleMc?>(const Live(null));
+  final mine = Feed<List<SampleMc>>(const Live([]));
+  final calls = <String>[];
+  QueueException? failure;
+
+  @override
+  Stream<Live<SampleMc?>> certificateOf(String entryId) => certificate.watch();
+  @override
+  Stream<Live<List<SampleMc>>> myCertificates(String uid) => mine.watch();
+
+  @override
+  Future<void> issue(
+    String entryId, {
+    required String reason,
+    required DateTime leaveStart,
+    required DateTime leaveEnd,
+  }) async {
+    calls.add('issue $entryId: $reason');
+    if (failure != null) throw failure!;
+  }
+
+  @override
+  Future<({String name, Uint8List bytes})> download(String entryId) async {
+    calls.add('download $entryId');
+    if (failure != null) throw failure!;
+    return (name: 'SAMPLE.pdf', bytes: Uint8List(3));
+  }
+}
+
+final sampleCertificate = SampleMc(
+  entryId: 'entry1',
+  certificateId: 'MC-DEMO-001',
+  leaveStart: DateTime(2026, 12, 23),
+  leaveEnd: DateTime(2026, 12, 24),
+  issuedAt: DateTime(2026, 12, 23, 10, 15),
+);
+
 class FakeVideo implements VideoService {
   final sessions = <FakeSession>[];
+  int marks = 0;
+  QueueException? markFailure;
+
+  @override
+  Future<void> markConnected(String entryId) async {
+    marks++;
+    if (markFailure != null) throw markFailure!;
+  }
 
   @override
   VideoSession open(String entryId) {
@@ -207,20 +264,25 @@ QueueEntry entryAt(
   String state = 'WAITING',
   String? request,
   bool approved = false,
+  bool connected = false,
+  DateTime? estimatedAt,
 }) => QueueEntry(
   id: 'entry${arrival ?? position}',
   state: state,
   arrivalSequence: arrival ?? position,
   position: position,
   etaEmaMinutes: (position - 1) * 10,
-  etaFixedMinutes: (position - 1) * 8,
-  etaCalculatedAt: DateTime(2026, 12, 22, 10, 30),
+  // Still to come, so the countdown stands at its full time.
+  etaCalculatedAt: estimatedAt ?? DateTime(2099, 12, 22, 10, 30),
   joinedAt: DateTime(2026, 12, 22, 10, position),
   priorityRequestId: request,
   isApproved: approved,
   callStartedAt: state == 'WAITING' ? null : DateTime(2026, 12, 22, 10),
   callEndedAt: state == 'COMPLETED' ? DateTime(2026, 12, 22, 10, 7, 24) : null,
-  durationMinutes: state == 'COMPLETED' ? 7.4 : null,
+  callConnectedAt: connected || state == 'COMPLETED'
+      ? DateTime(2026, 12, 22, 10)
+      : null,
+  talkMinutes: state == 'COMPLETED' ? 7.4 : null,
 );
 
 bool isEnabled(WidgetTester tester, String label) => tester
@@ -237,13 +299,21 @@ void main() {
   late FakeQueue queue;
   late FakePriority priority;
   late FakeVideo video;
+  late FakeSampleMc sampleMc;
   setUp(() {
+    // The incoming call's rings never stop, so pumpAndSettle would wait forever.
+    final platform = TestWidgetsFlutterBinding.instance.platformDispatcher;
+    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
     // A file loaded in one test cannot be awaited in the next.
     rootBundle.clear();
     accounts = FakeAccounts();
     queue = FakeQueue();
     priority = FakePriority();
     video = FakeVideo();
+    sampleMc = FakeSampleMc();
   });
 
   Future<void> openTab(WidgetTester tester, String label) async {
@@ -261,6 +331,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
+  }
+
+  /// Issues the sample MC. Its progress keeps moving until the record arrives.
+  Future<void> generateSampleMc(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Generate Sample MC PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generate Sample MC PDF'));
+    await tester.pump();
+    await tester.pump();
   }
 
   // Step 06: contrast, button labels and touch size on the main screens.
@@ -292,6 +371,7 @@ void main() {
         queue: queue,
         priority: priority,
         video: video,
+        sampleMc: sampleMc,
       ),
     );
     await tester.pumpAndSettle();
@@ -381,7 +461,7 @@ void main() {
     queue.marker.set('entry2');
     await tester.pumpAndSettle();
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('≈ 10 min'), findsOneWidget);
+    expect(find.text('≈ 10:00'), findsOneWidget);
     expect(
       find.textContaining('May change · Last updated 10:30'),
       findsOneWidget,
@@ -401,8 +481,8 @@ void main() {
     // One count and one estimate in total: none on a placeholder.
     expect(find.textContaining('waiting'), findsOneWidget);
     expect(find.textContaining('≈'), findsOneWidget);
-    for (final button in tester.widgetList<FilledButton>(
-      find.byType(FilledButton),
+    for (final button in tester.widgetList<TextButton>(
+      find.byType(TextButton),
     )) {
       expect(button.onPressed, isNull);
     }
@@ -441,18 +521,25 @@ void main() {
   ) async {
     await signIn(tester, 'patient', tab: 'Home');
     await tapVisible(tester, 'General Practitioner');
-    expect(find.text('3 waiting · ≈ 30 min'), findsOneWidget);
+    PulseDot dot() => tester.widget(find.byType(PulseDot));
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('≈ 30 min'), findsOneWidget);
+    expect(dot().isLive, isTrue);
     const four = QueueSummary(waitingCount: 4, estimatedWaitMinutes: 40);
     queue.summary.set(four);
     await tester.pumpAndSettle();
-    expect(find.text('4 waiting · ≈ 40 min'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('≈ 40 min'), findsOneWidget);
     queue.summary.set(four, isLive: false);
     await tester.pumpAndSettle();
     expect(find.byType(OfflineNotice), findsOneWidget);
-    expect(find.text('4 waiting · Estimate unavailable'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('Unavailable'), findsOneWidget);
+    expect(dot().isLive, isFalse);
     queue.summary.set(null); // no queue event yet
     await tester.pumpAndSettle();
-    expect(find.text('— waiting · Estimate unavailable'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('Unavailable'), findsOneWidget);
   });
 
   testWidgets('P02B: a patient already in the queue cannot join again', (
@@ -473,9 +560,21 @@ void main() {
     queue.entry.set(entryAt(1));
     await signIn(tester, 'patient');
     await tapVisible(tester, 'Cancel Queue');
-    await tester.pumpAndSettle();
+    // From the bottom of the screen, not a pop-up in the middle.
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      tester.getBottomLeft(find.byType(CupertinoActionSheet)).dy,
+      tester.getBottomLeft(find.byType(MaterialApp)).dy,
+    );
+    await checkAccessible(tester);
     await tester.tap(find.text('Stay'));
     await tester.pumpAndSettle();
+    expect(queue.calls, isEmpty);
+    // Tapping outside means no too.
+    await tapVisible(tester, 'Cancel Queue');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoActionSheet), findsNothing);
     expect(queue.calls, isEmpty);
     await tapVisible(tester, 'Cancel Queue');
     await tester.pumpAndSettle();
@@ -488,6 +587,7 @@ void main() {
     queue.marker.set('entry1');
     queue.entry.set(entryAt(1, state: 'IN_CALL'));
     await signIn(tester, 'patient');
+    await tapVisible(tester, 'Not Now');
     expect(find.text('Doctor called you'), findsOneWidget);
     expect(find.text('Cancel Queue'), findsNothing);
   });
@@ -529,17 +629,29 @@ void main() {
           queue: queue,
           priority: priority,
           video: video,
+          sampleMc: sampleMc,
           onSignOut: () {},
         ),
       ),
     );
     await tester.pump();
-    expect(find.text('Connecting to the queue...'), findsOneWidget);
+    expect(find.text('Loading the queue...'), findsOneWidget);
     await tester.tap(find.text('Queue'));
     await tester.pump();
-    expect(find.text('Connecting to the queue...'), findsOneWidget);
+    expect(find.text('Loading the queue...'), findsOneWidget);
     expect(find.text('Join Queue'), findsNothing);
   });
+
+  Future<void> goBack(WidgetTester tester) async {
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  }
+
+  /// Taps an icon-only video control.
+  Future<void> tapControl(WidgetTester tester, String name) async {
+    await tester.tap(find.byTooltip(name));
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('doctor buttons follow the call state', (tester) async {
     await signIn(tester, 'doctor');
@@ -553,11 +665,21 @@ void main() {
       tester.getTopLeft(find.text('P004')).dy,
       lessThan(tester.getTopLeft(find.text('P007')).dy),
     );
-    await tester.tap(find.text('Call Next'));
-    await tester.pumpAndSettle();
+    // A refused call opens nothing.
+    queue.failure = const QueueException('The queue is empty.');
+    await tapVisible(tester, 'Call Next');
+    expect(find.text('The queue is empty.'), findsOneWidget);
+    expect(video.sessions, isEmpty);
+    queue
+      ..failure = null
+      ..calls.clear();
+    // Calling goes straight to the video, for the entry the server chose.
+    await tapVisible(tester, 'Call Next');
+    expect(video.sessions.single.entryId, 'entry1');
+    expect(find.text('Consultation'), findsOneWidget);
 
     queue.state.set(const DoctorState(activeEntryId: 'entry4'));
-    await tester.pumpAndSettle();
+    await goBack(tester);
     expect(find.text('In call'), findsOneWidget);
     expect(find.text('Call Next'), findsNothing);
     queue.entry.set(entryAt(1, arrival: 4, state: 'IN_CALL'));
@@ -569,7 +691,7 @@ void main() {
 
     await tester.tap(find.text('Complete Consultation'));
     await tester.pumpAndSettle();
-    expect(find.text('P004'), findsOneWidget);
+    expect(find.textContaining('P004'), findsOneWidget);
     await tester.tap(
       find.widgetWithText(FilledButton, 'Complete Consultation'),
     );
@@ -583,12 +705,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Call Next'), findsOneWidget);
   });
-
-  /// Taps an icon-only video control.
-  Future<void> tapControl(WidgetTester tester, String name) async {
-    await tester.tap(find.byTooltip(name));
-    await tester.pumpAndSettle();
-  }
 
   testWidgets('PR-T01: request stays pending without moving the patient', (
     tester,
@@ -609,7 +725,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('≈ 10 min'), findsOneWidget);
+    expect(find.text('≈ 10:00'), findsOneWidget);
     expect(find.text('Pending review'), findsOneWidget);
     expect(find.text('Request Priority Review'), findsNothing);
   });
@@ -622,7 +738,7 @@ void main() {
     queue.entry.set(entryAt(1, arrival: 2, request: 'r1', approved: true));
     await tester.pumpAndSettle();
     expect(find.text('Approved'), findsOneWidget);
-    expect(find.text('≈ 0 min'), findsOneWidget);
+    expect(find.text("You're next"), findsOneWidget);
     priority.request.set(const PriorityRequest(status: 'REJECTED'));
     await tester.pumpAndSettle();
     expect(find.text('Rejected'), findsOneWidget);
@@ -635,9 +751,9 @@ void main() {
     await tapVisible(tester, 'Request Priority Review');
     queue.entry.set(entryAt(1, state: 'IN_CALL'));
     await tester.pumpAndSettle();
+    // Back in My Queue, not on the request page.
+    await tapVisible(tester, 'Not Now');
     expect(find.text('Submit Request'), findsNothing);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
     expect(find.text('Request Priority Review'), findsNothing);
   });
 
@@ -661,7 +777,7 @@ void main() {
     expect(find.text('1 to decide'), findsOneWidget);
     await tapVisible(tester, 'Priority Review');
     expect(find.text('Pending (1)'), findsOneWidget);
-    expect(find.text('Now at position 2'), findsOneWidget);
+    expect(find.textContaining('Position 2 · '), findsOneWidget);
     expect(find.textContaining('Requested 10:15'), findsOneWidget);
     await tapVisible(tester, 'Reject');
     await tapVisible(tester, 'Not Yet');
@@ -681,7 +797,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No pending requests.'), findsOneWidget);
     await tapVisible(tester, 'Approved (1)');
-    expect(find.text('Now at position 1'), findsOneWidget);
+    expect(find.textContaining('Position 1 · '), findsOneWidget);
     expect(find.text('Approve'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -729,41 +845,85 @@ void main() {
     queue.marker.set('entry3');
     queue.entry.set(entryAt(3));
     await signIn(tester, 'patient');
-    expect(find.text('≈ 20 min'), findsOneWidget);
+    expect(find.text('≈ 20:00'), findsOneWidget);
     expect(
       find.textContaining('May change · Last updated 10:30'),
       findsOneWidget,
     );
-    expect(find.text('≈ 16 min'), findsNothing); // the fixed estimate
     // ETA-16
     queue.entry.set(entryAt(3), isLive: false);
     await tester.pumpAndSettle();
     expect(find.byType(OfflineNotice), findsOneWidget);
   });
 
-  testWidgets('doctor sees both estimates and the model', (tester) async {
+  testWidgets('the wait counts down, restarts, and ends in words', (
+    tester,
+  ) async {
+    DateTime ago(int seconds) =>
+        DateTime.now().subtract(Duration(seconds: seconds));
+    String shown() => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(WaitCountdown),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    queue.marker.set('entry3');
+    queue.entry.set(entryAt(3, estimatedAt: ago(90)));
+    await signIn(tester, 'patient');
+    final first = shown();
+    expect(first, matches(r'^≈ 18:(30|[12]\d)$'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(shown().compareTo(first), lessThan(0));
+
+    // The server's next estimate starts it again.
+    queue.entry.set(entryAt(2));
+    await tester.pumpAndSettle();
+    expect(shown(), '≈ 10:00');
+    // A saved estimate stands still.
+    queue.entry.set(entryAt(2, estimatedAt: ago(90)), isLive: false);
+    await tester.pumpAndSettle();
+    expect(shown(), '≈ 10 min');
+    // Time is up, but the doctor has not called.
+    queue.entry.set(entryAt(2, estimatedAt: ago(3600)));
+    await tester.pumpAndSettle();
+    expect(shown(), 'Longer than expected');
+    queue.entry.set(entryAt(1));
+    await tester.pumpAndSettle();
+    expect(shown(), "You're next");
+    // Over an hour.
+    queue.entry.set(entryAt(8));
+    await tester.pumpAndSettle();
+    expect(shown(), '≈ 1:10:00');
+  });
+
+  testWidgets('the doctor queue shows one estimate and no model values', (
+    tester,
+  ) async {
     queue.waiting.set([entryAt(1), entryAt(2)]);
-    queue.state.set(
-      const DoctorState(
-        model: PredictionModel(
-          baselineMeanMin: 10,
-          emaMeanMin: 13,
-          alpha: 0.3,
-          completedCallCount: 1,
-        ),
-      ),
-    );
     await signIn(tester, 'doctor');
-    expect(find.textContaining('≈ 10 min wait'), findsOneWidget);
-    // Both methods are kept, but closed until the doctor opens them.
-    expect(find.textContaining('EMA average'), findsNothing);
-    await tapVisible(tester, 'Prediction details');
-    expect(find.textContaining('EMA average: 13.0 min'), findsOneWidget);
-    expect(
-      find.textContaining('P002: EMA 10 min, fixed 8 min'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Completed calls: 1'), findsOneWidget);
+    expect(find.text('≈ 10 min'), findsOneWidget);
+    expect(find.textContaining('Prediction'), findsNothing);
+    expect(find.textContaining('EMA'), findsNothing);
+  });
+
+  testWidgets('patient home: steps before joining, then the place in line', (
+    tester,
+  ) async {
+    await signIn(tester, 'patient', tab: 'Home');
+    await checkAccessible(tester);
+    expect(find.text('How it works'), findsOneWidget);
+    queue.marker.set('entry2');
+    queue.entry.set(entryAt(2));
+    await tester.pumpAndSettle();
+    expect(find.text('How it works'), findsNothing);
+    expect(find.text('Estimated wait ≈ 10:00'), findsOneWidget);
+    await tapVisible(tester, 'Position 2');
+    expect(find.text('You are in the queue'), findsOneWidget);
   });
 
   Future<FakeSession> joinVideo(WidgetTester tester, String role) async {
@@ -771,7 +931,10 @@ void main() {
     queue.entry.set(entryAt(1, state: 'IN_CALL'));
     queue.state.set(const DoctorState(activeEntryId: 'entry1'));
     await signIn(tester, role);
-    await tapVisible(tester, 'Join Simulated Video');
+    await tapVisible(
+      tester,
+      role == 'patient' ? 'Join Video' : 'Join Simulated Video',
+    );
     return video.sessions.single;
   }
 
@@ -782,8 +945,187 @@ void main() {
     expect(find.text('Join Simulated Video'), findsNothing);
     queue.entry.set(entryAt(1, state: 'IN_CALL'));
     await tester.pumpAndSettle();
+    expect(find.text('Incoming video call'), findsOneWidget);
+    await checkAccessible(tester);
+    // Without a connection the call is neither joined nor thought over.
+    queue.entry.set(entryAt(1, state: 'IN_CALL'), isLive: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Reconnecting...'), findsOneWidget);
+    expect(isEnabled(tester, 'Join Video'), isFalse);
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    // Not Now only hides it. It does not ring again for the same call.
+    await tapVisible(tester, 'Not Now');
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Incoming video call'), findsNothing);
     expect(find.text('Doctor called you'), findsOneWidget);
-    expect(find.text('Join Simulated Video'), findsOneWidget);
+    expect(queue.calls, isEmpty);
+    await tapVisible(tester, 'Join Simulated Video');
+    expect(video.sessions.single.entryId, 'entry1');
+  });
+
+  testWidgets('a call appears over any page and closes an open question', (
+    tester,
+  ) async {
+    queue.marker.set('entry1');
+    queue.entry.set(entryAt(1));
+    await signIn(tester, 'patient');
+    await tapVisible(tester, 'Cancel Queue');
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Incoming video call'), findsOneWidget);
+    // The doctor ends it before the patient answers.
+    queue.entry.set(entryAt(1, state: 'COMPLETED'));
+    await tester.pumpAndSettle();
+    expect(find.text('Incoming video call'), findsNothing);
+    expect(find.text('Leave the queue?'), findsNothing);
+    expect(find.text('Simulated consultation completed'), findsOneWidget);
+
+    // The next call rings too, also from another page.
+    queue.marker.set('entry2');
+    queue.entry.set(entryAt(1, arrival: 2));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Home');
+    await openDoctor(tester);
+    queue.entry.set(entryAt(1, arrival: 2, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, 'Join Video');
+    expect(video.sessions.single.entryId, 'entry2');
+    await goBack(tester);
+    expect(find.text('Doctor called you'), findsOneWidget);
+    expect(find.text('Incoming video call'), findsNothing);
+  });
+
+  testWidgets('a call rings until it is answered, hidden, over or too long', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      Ringer.channel,
+      (call) async => sent.add(call.method),
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        Ringer.channel,
+        null,
+      ),
+    );
+    await signIn(tester, 'patient');
+    expect(sent, isEmpty);
+    Future<void> ring(int number) async {
+      sent.clear();
+      queue.marker.set('entry$number');
+      queue.entry.set(entryAt(1, arrival: number, state: 'IN_CALL'));
+      await tester.pumpAndSettle();
+      expect(sent, ['start']);
+    }
+
+    await ring(1);
+    await tester.tap(find.text('Not Now'));
+    await tester.pump();
+    expect(sent, ['start', 'stop']); // before the page has closed
+    await tester.pumpAndSettle();
+    await ring(2);
+    queue.entry.set(entryAt(1, arrival: 2, state: 'COMPLETED'));
+    await tester.pumpAndSettle();
+    expect(sent, contains('stop'));
+    await ring(3);
+    await tester.pump(const Duration(minutes: 1));
+    expect(sent, ['start', 'stop']);
+    expect(find.text('Incoming video call'), findsOneWidget);
+    await ring(4);
+    await tester.tap(find.text('Join Video'));
+    await tester.pump();
+    expect(sent.last, 'stop');
+    await tester.pumpAndSettle();
+    expect(video.sessions.single.entryId, 'entry4');
+  });
+
+  testWidgets('after Not Now a banner stays on every tab', (tester) async {
+    queue.marker.set('entry1');
+    queue.entry.set(entryAt(1));
+    await signIn(tester, 'patient', tab: 'Home');
+    expect(find.text('Dr. A is waiting'), findsNothing);
+    await openDoctor(tester);
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, 'Not Now');
+    for (final tab in ['Home', 'Profile', 'Queue']) {
+      await openTab(tester, tab);
+      expect(find.text('Dr. A is waiting'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Join')).dy, lessThan(60));
+      await checkAccessible(tester);
+    }
+    queue.entry.set(entryAt(1, state: 'IN_CALL'), isLive: false);
+    await tester.pumpAndSettle();
+    expect(isEnabled(tester, 'Join'), isFalse);
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, 'Join');
+    expect(video.sessions.single.entryId, 'entry1');
+    await goBack(tester);
+    expect(find.text('Dr. A is waiting'), findsOneWidget);
+    queue.entry.set(entryAt(1, state: 'COMPLETED'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dr. A is waiting'), findsNothing);
+  });
+
+  testWidgets('the clock starts only when both are connected', (tester) async {
+    video.markFailure = const QueueException('Not both connected yet.');
+    final session = await joinVideo(tester, 'doctor');
+    final clock = find.textContaining(RegExp(r'^\d\d:\d\d:\d\d$'));
+    session.show(VideoStatus.connected);
+    await tester.pump(const Duration(seconds: 5));
+    expect(video.marks, 0); // alone
+    expect(clock, findsNothing);
+    session.show(VideoStatus.connected, other: true);
+    await tester.pump();
+    expect(video.marks, 1);
+    expect(clock, findsNothing); // the server has not agreed yet
+    video.markFailure = null;
+    await tester.pump(const Duration(seconds: 2));
+    expect(video.marks, 2);
+    queue.entry.set(entryAt(1, state: 'IN_CALL', connected: true));
+    await tester.pumpAndSettle();
+    expect(clock, findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(video.marks, 2); // settled
+    expect(find.text('Not both connected yet.'), findsNothing);
+  });
+
+  testWidgets('a call that never connected shows no length', (tester) async {
+    queue.completed.set([
+      QueueEntry(
+        id: 'e',
+        state: 'COMPLETED',
+        arrivalSequence: 9,
+        callEndedAt: DateTime(2026, 12, 22, 10),
+      ),
+    ]);
+    await signIn(tester, 'doctor', tab: 'History');
+    expect(find.text('Not connected'), findsOneWidget);
+  });
+
+  testWidgets('the incoming call rings move, and stop with the page', (
+    tester,
+  ) async {
+    queue.marker.set('entry1');
+    queue.entry.set(entryAt(1));
+    await signIn(tester, 'patient');
+    expect(tester.hasRunningAnimations, isFalse); // motion is reduced
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isTrue); // the waiting dot
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    await tester.pump(); // the update arrives
+    await tester.pump(); // the page opens
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Incoming video call'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.tap(find.text('Not Now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Doctor called you'), findsOneWidget);
   });
 
   testWidgets('patient video: controls, then completion closes it', (
@@ -812,7 +1154,7 @@ void main() {
     expect(find.text('No active queue'), findsOneWidget);
   });
 
-  testWidgets('VID-T08/T09: losing or leaving video does not end the call', (
+  testWidgets('VID-T08/T09: losing video or going back does not end the call', (
     tester,
   ) async {
     final session = await joinVideo(tester, 'doctor');
@@ -823,7 +1165,7 @@ void main() {
     expect(session.connections, 2);
     session.show(VideoStatus.connected, other: true);
     await tester.pumpAndSettle();
-    await tapControl(tester, 'Leave Video');
+    await goBack(tester);
     expect(session.left, isTrue);
     expect(queue.calls, isEmpty);
     expect(find.text('In call'), findsOneWidget);
@@ -831,22 +1173,62 @@ void main() {
     expect(find.text('Join Simulated Video'), findsOneWidget);
   });
 
+  for (final role in ['patient', 'doctor']) {
+    testWidgets('hanging up completes the consultation: $role', (tester) async {
+      final session = await joinVideo(tester, role);
+      session.show(VideoStatus.connected, other: true);
+      await tester.pumpAndSettle();
+      // A refusal is explained, and the call goes on.
+      queue.failure = const QueueException('Try later.');
+      await tapControl(tester, 'Hang Up');
+      expect(find.text('Try later.'), findsOneWidget);
+      expect(session.left, isFalse);
+      queue
+        ..failure = null
+        ..calls.clear();
+      await tester.tap(find.byTooltip('Hang Up'));
+      await tester.pump();
+      expect(find.text('Ending the consultation...'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hang Up')); // a second tap does nothing
+      await tester.pump();
+      expect(queue.calls, ['completeCall']);
+      queue.entry.set(entryAt(1, state: 'COMPLETED'));
+      await tester.pumpAndSettle();
+      expect(find.text('Simulated consultation completed'), findsOneWidget);
+      expect(find.text('Return to Queue'), findsOneWidget);
+      expect(session.left, isTrue);
+    });
+  }
+
   testWidgets('doctor completes from the video screen', (tester) async {
     final session = await joinVideo(tester, 'doctor');
     session.show(VideoStatus.failed, error: 'No active consultation.');
     await tester.pumpAndSettle();
     expect(find.textContaining('Video access unavailable'), findsOneWidget);
     expect(find.textContaining('No active consultation.'), findsOneWidget);
-    // A video problem never blocks completing.
+    // A refused completion is explained, and the call goes on.
+    queue.failure = const QueueException('Try later.');
     await tapVisible(tester, 'Complete Consultation');
-    await tester.tap(
-      find.widgetWithText(FilledButton, 'Complete Consultation'),
-    );
-    await tester.pumpAndSettle();
+    expect(find.text('Try later.'), findsOneWidget);
+    expect(session.left, isFalse);
+    // A video problem never blocks completing. One tap is enough.
+    queue
+      ..failure = null
+      ..calls.clear();
+    await tester.ensureVisible(find.text('Complete Consultation'));
+    await tester.tap(find.text('Complete Consultation'));
+    await tester.pump();
+    expect(find.text('Please wait...'), findsOneWidget);
     expect(queue.calls, ['completeCall']);
     queue.entry.set(entryAt(1, state: 'COMPLETED'));
     await tester.pumpAndSettle();
     expect(find.text('Simulated consultation completed'), findsOneWidget);
+    expect(find.text('Not Yet'), findsNothing);
+    expect(find.text('07 min 24 sec'), findsOneWidget);
+    expect(session.left, isTrue);
+    queue.state.set(const DoctorState());
+    await tapVisible(tester, 'Return to Queue');
+    expect(find.text('Call Next'), findsOneWidget);
   });
 
   testWidgets('accessibility: sign-in and patient screens', (tester) async {
@@ -856,6 +1238,7 @@ void main() {
         queue: queue,
         priority: priority,
         video: video,
+        sampleMc: sampleMc,
       ),
     );
     await tester.pumpAndSettle();
@@ -874,7 +1257,7 @@ void main() {
     session.show(VideoStatus.connected);
     await tester.pumpAndSettle();
     await checkAccessible(tester);
-    await tapControl(tester, 'Leave Video');
+    await goBack(tester);
     await tester.pumpAndSettle();
     await checkAccessible(tester);
   });
@@ -917,6 +1300,163 @@ void main() {
       find.textContaining('133 forecasts were not scored'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('MC-T01/T04/T05/T06: the doctor issues a sample MC once', (
+    tester,
+  ) async {
+    queue.completed.set([entryAt(1, state: 'COMPLETED')]);
+    await signIn(tester, 'doctor', tab: 'History');
+    await tapVisible(tester, 'P001');
+    expect(find.text(sampleNotice), findsOneWidget);
+    expect(find.text('Consultation entry1'), findsOneWidget);
+    await checkAccessible(tester);
+
+    const button = 'Generate Sample MC PDF';
+    await tapVisible(tester, button);
+    expect(find.text('Enter a demo reason.'), findsOneWidget);
+    final reason = find.byType(TextFormField);
+    await tester.enterText(reason, '   ');
+    await tapVisible(tester, button);
+    expect(find.text('Enter a demo reason.'), findsOneWidget);
+    await tester.enterText(reason, ' abcd ');
+    await tester.pumpAndSettle();
+    expect(find.text('Use at least 5 characters.'), findsOneWidget);
+    await tester.enterText(reason, '测试样本原因');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Use English letters'), findsOneWidget);
+    await tester.enterText(reason, 'x' * 250);
+    await tester.pumpAndSettle();
+    expect(find.text('200/200'), findsOneWidget);
+    expect(sampleMc.calls, isEmpty);
+
+    await tester.enterText(reason, ' FYP demonstration reason ');
+    await generateSampleMc(tester);
+    expect(sampleMc.calls, ['issue entry1: FYP demonstration reason']);
+    // Accepted, so it cannot be sent again while the record is on its way.
+    expect(find.text('Sample MC created'), findsNothing);
+    expect(isEnabled(tester, 'Generating...'), isFalse);
+    sampleMc.certificate.set(sampleCertificate);
+    await tester.pumpAndSettle();
+    expect(find.text('Sample MC created'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await checkAccessible(tester);
+    // Nothing here touches the queue or the call.
+    expect(queue.calls, isEmpty);
+  });
+
+  testWidgets('MC-T13: a failed issue keeps the text and can be retried', (
+    tester,
+  ) async {
+    queue.completed.set([entryAt(1, state: 'COMPLETED')]);
+    sampleMc.failure = const QueueException('Could not reach the server.');
+    await signIn(tester, 'doctor', tab: 'History');
+    await tapVisible(tester, 'P001');
+    await tester.enterText(find.byType(TextFormField), 'Demo reason');
+    await tapVisible(tester, 'Generate Sample MC PDF');
+    expect(find.text('Could not reach the server.'), findsOneWidget);
+    expect(find.text('Sample MC created'), findsNothing);
+    // Offline there is no form, and the text is still there afterwards.
+    sampleMc.certificate.set(null, isLive: false);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(TextFormField), findsNothing);
+    sampleMc.certificate.set(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Demo reason'), findsOneWidget);
+    sampleMc.failure = null;
+    await generateSampleMc(tester);
+    expect(sampleMc.calls, hasLength(2));
+    expect(find.text('Could not reach the server.'), findsNothing);
+  });
+
+  testWidgets('sample MC dates: the end never comes before the start', (
+    tester,
+  ) async {
+    queue.completed.set([entryAt(1, state: 'COMPLETED')]);
+    await signIn(tester, 'doctor', tab: 'History');
+    await tapVisible(tester, 'P001');
+    final fields = find.byIcon(Icons.calendar_today_outlined);
+    await tester.ensureVisible(fields.first);
+    await tester.tap(fields.first);
+    await tester.pumpAndSettle();
+    // Closed without Done, nothing changes.
+    final today = DateUtils.dateOnly(DateTime.now());
+    final later = DateUtils.addDaysToDate(today, 40);
+    void turnTo(DateTime day) => tester
+        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+        .onDateTimeChanged(day);
+    String shown(DateTime day) =>
+        const DefaultMaterialLocalizations().formatCompactDate(day);
+    turnTo(later);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text(shown(today)), findsNWidgets(2));
+
+    await tester.tap(fields.first);
+    await tester.pumpAndSettle();
+    turnTo(later);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    // Both fields show the new date.
+    expect(find.text(shown(later)), findsNWidgets(2));
+    await tester.tap(fields.last);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+          .minimumDate,
+      later,
+    );
+  });
+
+  testWidgets('a sample MC is offered only after completion', (tester) async {
+    queue.entry.set(entryAt(1, state: 'IN_CALL'));
+    queue.state.set(const DoctorState(activeEntryId: 'entry1'));
+    await signIn(tester, 'doctor');
+    await tapVisible(tester, 'Complete Consultation');
+    expect(find.text('Issue Sample MC'), findsNothing);
+    queue.entry.set(entryAt(1, state: 'COMPLETED'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, 'Issue Sample MC');
+    expect(find.text('Reason (Demo Only)'), findsOneWidget);
+  });
+
+  testWidgets('MC-T07: the patient views and downloads their sample MC', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(PdfFiles.channel, (call) async {
+      sent.add('${call.method} ${(call.arguments as Map)['name']}');
+      return call.method == 'save' ? true : null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(PdfFiles.channel, null),
+    );
+    await signIn(tester, 'patient', tab: 'Home');
+    await tapVisible(tester, 'My Sample Certificates');
+    expect(find.text('No sample certificates available yet.'), findsOneWidget);
+    await checkAccessible(tester);
+    sampleMc.mine.set([sampleCertificate]);
+    await tester.pumpAndSettle();
+    expect(find.text(sampleNotice), findsOneWidget);
+    await checkAccessible(tester);
+    await tapVisible(tester, 'View PDF');
+    await tapVisible(tester, 'Download PDF');
+    expect(sampleMc.calls, ['download entry1', 'download entry1']);
+    expect(sent, ['view SAMPLE.pdf', 'save SAMPLE.pdf']);
+    expect(find.text('PDF saved.'), findsOneWidget);
+
+    sampleMc.failure = const QueueException('Not available to you.');
+    await tapVisible(tester, 'View PDF');
+    expect(find.text('Not available to you.'), findsOneWidget);
+    expect(sent, hasLength(2));
+    sampleMc.mine.set([sampleCertificate], isLive: false);
+    await tester.pumpAndSettle();
+    expect(isEnabled(tester, 'View PDF'), isFalse);
+    expect(isEnabled(tester, 'Download PDF'), isFalse);
   });
 
   testWidgets('sign-in asks for missing details', (tester) async {
@@ -1005,15 +1545,26 @@ void main() {
         await openTab(tester, tab);
       }
       await openTab(tester, 'Home');
+      sampleMc
+        ..mine.set([sampleCertificate])
+        ..failure = const QueueException('Could not reach the server.');
+      await tapVisible(tester, 'My Sample Certificates');
+      await tapVisible(tester, 'Download PDF');
+      sampleMc.failure = null;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await openDoctor(tester);
       await tapVisible(tester, 'Go to My Queue');
       await tapVisible(tester, 'Pending review');
       await tester.pageBack();
       await tester.pumpAndSettle();
+      queue.entry.set(entryAt(1, state: 'IN_CALL'));
+      await tester.pumpAndSettle();
+      expect(find.text('Join Video'), findsOneWidget);
+      await tapVisible(tester, 'Not Now');
       await openTab(tester, 'Profile');
       await tapVisible(tester, 'Sign Out');
 
-      queue.entry.set(entryAt(1, state: 'IN_CALL'));
       queue.state.set(const DoctorState(activeEntryId: 'entry1'));
       await signIn(tester, 'doctor');
       await openTab(tester, 'Home');
@@ -1026,6 +1577,16 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
+      queue.completed.set([entryAt(1, state: 'COMPLETED')]);
+      await openTab(tester, 'History');
+      await tapVisible(tester, 'P001');
+      await tapVisible(tester, 'Generate Sample MC PDF');
+      await tester.enterText(find.byType(TextFormField), 'W' * 200);
+      await generateSampleMc(tester);
+      sampleMc.certificate.set(sampleCertificate);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       for (final tab in ['History', 'Profile', 'Queue']) {
         await openTab(tester, tab);
       }
@@ -1039,7 +1600,7 @@ void main() {
       expect(find.byTooltip('Switch Camera'), findsOneWidget);
       session.show(VideoStatus.lost);
       await tester.pumpAndSettle();
-      await tapControl(tester, 'Leave Video');
+      await goBack(tester);
     });
   }
 }

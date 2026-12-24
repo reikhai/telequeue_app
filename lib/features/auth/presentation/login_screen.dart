@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/doctor_illustration.dart';
 import '../../../core/widgets/feedback_banner.dart';
 import '../../../core/widgets/queue_actions.dart';
+import '../../../core/widgets/telequeue_logo.dart';
 import '../../../services/account_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -62,80 +64,73 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      body: CustomPaint(
-        painter: const _WavePainter(),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Center(child: _Logo()),
-                    const SizedBox(height: 16),
-                    Text(
-                      'TeleQueue',
-                      textAlign: TextAlign.center,
-                      style: text.headlineMedium?.copyWith(
-                        color: AppColors.primaryDark,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              const _Header(),
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autocorrect: false,
+                        decoration: InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: const Icon(Icons.mail_outline),
+                          errorText: _emailError,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 32),
-                    TextField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: const Icon(Icons.mail_outline),
-                        errorText: _emailError,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _password,
-                      obscureText: !_showPassword,
-                      onSubmitted: (_) => _signIn(),
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        errorText: _passwordError,
-                        suffixIcon: IconButton(
-                          tooltip: _showPassword
-                              ? 'Hide password'
-                              : 'Show password',
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword),
-                          icon: Icon(
-                            _showPassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _password,
+                        obscureText: !_showPassword,
+                        onSubmitted: (_) => _signIn(),
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          errorText: _passwordError,
+                          suffixIcon: IconButton(
+                            tooltip: _showPassword
+                                ? 'Hide password'
+                                : 'Show password',
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
+                            icon: Icon(
+                              _showPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    if (_error != null)
-                      FeedbackBanner(_error!, kind: FeedbackKind.error),
-                    FilledButton(
-                      onPressed: _submitting ? null : _signIn,
-                      child: BusyLabel(
-                        'Login',
-                        busy: _submitting,
-                        busyLabel: 'Signing in...',
+                      const SizedBox(height: 24),
+                      if (_error != null)
+                        FeedbackBanner(_error!, kind: FeedbackKind.error),
+                      FilledButton(
+                        onPressed: _submitting ? null : _signIn,
+                        child: BusyLabel(
+                          'Login',
+                          busy: _submitting,
+                          busyLabel: 'Signing in...',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const SimulationNotice(),
-                  ],
+                      const SizedBox(height: 12),
+                      const SimulationNotice(),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -143,86 +138,41 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// A heart with a pulse line across it.
-class _Logo extends StatelessWidget {
-  const _Logo();
+/// The name and picture on a purple background, up to the top of the screen.
+class _Header extends StatelessWidget {
+  const _Header();
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        ShaderMask(
-          shaderCallback: brandGradient.createShader,
-          child: const Icon(Icons.favorite, size: 104, color: Colors.white),
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    decoration: const BoxDecoration(
+      gradient: brandGradient,
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+    ),
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+        child: Column(
+          children: [
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              children: [
+                const TeleQueueLogo(size: 44),
+                Text(
+                  'TeleQueue',
+                  style: Theme.of(context).textTheme.headlineMedium
+                      ?.copyWith(color: Colors.white),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const DoctorIllustration(width: 208),
+          ],
         ),
-        const CustomPaint(size: Size(76, 40), painter: _PulsePainter()),
-      ],
+      ),
     ),
   );
-}
-
-class _PulsePainter extends CustomPainter {
-  const _PulsePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const points = [
-      (0.0, 0.5),
-      (0.28, 0.5),
-      (0.38, 0.2),
-      (0.5, 0.9),
-      (0.6, 0.35),
-      (0.68, 0.5),
-      (1.0, 0.5),
-    ];
-    final path = Path();
-    for (final (i, (x, y)) in points.indexed) {
-      i == 0
-          ? path.moveTo(x * size.width, y * size.height)
-          : path.lineTo(x * size.width, y * size.height);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PulsePainter old) => false;
-}
-
-/// Two soft waves along the bottom of the screen.
-class _WavePainter extends CustomPainter {
-  const _WavePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    void wave(Color color, double left, double right) => canvas.drawPath(
-      Path()
-        ..moveTo(0, size.height - left)
-        ..cubicTo(
-          size.width * 0.35,
-          size.height - left + 60,
-          size.width * 0.6,
-          size.height - right + 40,
-          size.width,
-          size.height - right,
-        )
-        ..lineTo(size.width, size.height)
-        ..lineTo(0, size.height)
-        ..close(),
-      Paint()..color = color,
-    );
-    wave(AppColors.primarySoft, 90, 130);
-    wave(AppColors.wave, 60, 90);
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter old) => false;
 }

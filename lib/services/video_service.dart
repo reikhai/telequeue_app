@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:livekit_client/livekit_client.dart';
 
+import '../emulators.dart';
 import 'queue_service.dart';
 
 enum VideoStatus { connecting, connected, reconnecting, lost, failed }
@@ -9,6 +10,10 @@ abstract interface class VideoService {
   /// Prepares the video room of the active call [entryId]. The server decides
   /// whether this user may join.
   VideoSession open(String entryId);
+
+  /// Asks the server to start the call's clock. It does so once, and only when
+  /// it finds both people connected. Otherwise this throws.
+  Future<void> markConnected(String entryId);
 }
 
 /// One person's connection to a video room. It carries media only: connecting,
@@ -42,6 +47,10 @@ abstract class VideoSession extends ChangeNotifier {
 class LiveKitVideoService implements VideoService {
   @override
   VideoSession open(String entryId) => _LiveKitSession(entryId);
+
+  @override
+  Future<void> markConnected(String entryId) =>
+      callFunction('markConnected', {'entryId': entryId});
 }
 
 class _LiveKitSession extends VideoSession {
@@ -114,7 +123,7 @@ class _LiveKitSession extends VideoSession {
         ..on<RoomReconnectingEvent>((_) => _update(VideoStatus.reconnecting))
         ..on<RoomReconnectedEvent>((_) => _update(VideoStatus.connected))
         ..on<RoomDisconnectedEvent>((_) => _update(VideoStatus.lost));
-      await room.connect(url, token);
+      await room.connect(reachableVideoUrl(url), token);
       if (_disposed) return await _close();
     } on QueueException catch (e) {
       error = e.message;

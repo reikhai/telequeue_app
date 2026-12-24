@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/confirmation_dialog.dart';
+import '../../../core/widgets/bottom_sheets.dart';
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/page_intro.dart';
 import '../../../core/widgets/queue_actions.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
@@ -81,8 +82,9 @@ class _DoctorReviewsState extends State<DoctorReviewsScreen> with QueueActions {
       ),
       ...errorNotice,
       if (entries.isEmpty)
-        TeleQueueCard(
-          child: Text('No ${_statuses[_status]!.toLowerCase()} requests.'),
+        PageIntro(
+          picture: const IconBadge(Icons.verified_user_outlined, size: 96),
+          title: 'No ${_statuses[_status]!.toLowerCase()} requests.',
         ),
       for (final entry in entries) _request(entry, feed.requestOf(entry)!),
     ];
@@ -97,33 +99,37 @@ class _DoctorReviewsState extends State<DoctorReviewsScreen> with QueueActions {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Moves the time to its own line when the text is large.
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              children: [
-                Text(
-                  entry.label,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+          Row(
+            children: [
+              const IconBadge(Icons.person_outline, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.label,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      [
+                        'Position ${entry.position}',
+                        if (time != null)
+                          'Requested '
+                              '${TimeOfDay.fromDateTime(time).format(context)}',
+                      ].join(' · '),
+                      style: text.bodySmall,
+                    ),
+                  ],
                 ),
-                if (time != null)
-                  Text(
-                    'Requested ${TimeOfDay.fromDateTime(time).format(context)}',
-                    style: text.bodySmall,
-                  ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text('Now at position ${entry.position}'),
           if (request.status == 'PENDING') ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(

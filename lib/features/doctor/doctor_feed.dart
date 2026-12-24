@@ -51,7 +51,6 @@ class DoctorFeed extends ChangeNotifier {
       isReady && _state!.isLive && _waiting!.isLive && _requests!.isLive;
 
   String? get activeEntryId => _state?.value.activeEntryId;
-  PredictionModel? get model => _state?.value.model;
 
   /// Waiting entries in the order the server will call them.
   List<QueueEntry> get waiting => _waiting?.value ?? const [];

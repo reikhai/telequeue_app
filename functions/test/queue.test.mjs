@@ -83,8 +83,9 @@ test('S02-T06 role checks: patients cannot use doctor actions, or the reverse', 
   const [a] = await patients(1);
   const [doctor, noProfile] = [await user('DOCTOR'), await user(null)];
   await joinInOrder([a]);
+  assert.equal((await call('callNext', a)).error, 'PERMISSION_DENIED');
+  assert.equal((await call('completeCall', a)).error, 'FAILED_PRECONDITION'); // waiting, no call
   for (const action of ['callNext', 'completeCall']) {
-    assert.equal((await call(action, a)).error, 'PERMISSION_DENIED');
     assert.equal((await call(action, noProfile)).error, 'PERMISSION_DENIED');
   }
   for (const action of ['joinQueue', 'cancelQueue']) {
@@ -147,6 +148,29 @@ test('S02-T09 completing a call stores times and duration', async () => {
   assert.deepEqual(await eventTypes(), ['JOIN', 'JOIN', 'CALL_START', 'CALL_END']);
   await joinInOrder([a]); // free to join again, at the back
   await assertQueue([b, a]);
+});
+
+test('the called patient can hang up, which completes the call once; nobody else can', async () => {
+  const [a, b] = await patients(2);
+  const doctor = await user('DOCTOR');
+  await joinInOrder([a, b]);
+  const { entryId } = await call('callNext', doctor);
+  // A waiting patient cannot end it, also when naming the entry.
+  assert.equal((await call('completeCall', b, { entryId })).error, 'PERMISSION_DENIED');
+  assert.equal((await queueState()).activeEntryId, entryId);
+  // Both hang up at the same moment.
+  const results = await Promise.all([call('completeCall', a), call('completeCall', doctor)]);
+  assert.deepEqual(results.map((result) => result.error ?? result.entryId).sort(), [entryId, 'FAILED_PRECONDITION'].sort());
+  const entry = (await list('queueEntries')).find((e) => e.id === entryId);
+  assert.equal(entry.state, 'COMPLETED');
+  assert.equal((await queueState()).prediction.completedCallCount, 1);
+  assert.deepEqual(await eventTypes(), ['JOIN', 'JOIN', 'CALL_START', 'CALL_END']);
+  // A late repeat cannot end the next patient's call.
+  const next = await call('callNext', doctor);
+  assert.equal((await call('completeCall', a)).error, 'PERMISSION_DENIED');
+  assert.equal((await queueState()).activeEntryId, next.entryId);
+  assert.equal((await call('completeCall', b)).entryId, next.entryId);
+  await assertQueue([]);
 });
 
 test('S02-T10 clients cannot write anything, and read only what they should', async () => {

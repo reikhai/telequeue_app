@@ -32,7 +32,7 @@ void main() {
     // P02A: the list shows the real queue, and only one doctor works.
     await openTab(tester, 'Home');
     await tapText(tester, 'General Practitioner');
-    await waitFor(tester, find.text('1 waiting · ≈ 10 min'));
+    await waitFor(tester, find.text('≈ 10 min'));
     await tester.tap(find.text('Dr. B'), warnIfMissed: false);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Choose a doctor'), findsOneWidget);
@@ -40,7 +40,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pump(const Duration(seconds: 1));
     await joinFromHome(tester);
-    await waitFor(tester, find.text('≈ 10 min'));
+    await waitFor(tester, countdownFrom(10));
     expect(find.text('2'), findsOneWidget);
     await callAs(c, 'joinQueue');
     await shot(tester, '2_patient_waiting');
@@ -61,7 +61,7 @@ void main() {
 
     // A cancels on another phone: B moves up without doing anything.
     await callAs(a, 'cancelQueue');
-    await waitFor(tester, find.text('≈ 0 min'));
+    await waitFor(tester, find.text("You're next"));
     expect(find.text('1'), findsOneWidget);
     await shot(tester, '4_patient_moved_up');
 
@@ -77,14 +77,16 @@ void main() {
     await shot(tester, '5_doctor_waiting_list');
 
     // The doctor calls the first patient, B.
-    await tapText(tester, 'Call Next');
-    await waitFor(tester, find.text('In call'));
+    await callNextFromQueue(tester);
     await waitFor(tester, find.text('Current Queue (2)'));
     expect(find.text('P002'), findsNothing);
     await shot(tester, '6_doctor_in_call');
 
     await signOut(tester);
-    await signIn(tester, 'Patient B');
+    await signIn(tester, 'Patient B', tab: null);
+    await waitFor(tester, find.text('Incoming video call'));
+    await shot(tester, '7a_patient_incoming_call');
+    await tapText(tester, 'Not Now');
     await waitFor(tester, find.text('Doctor called you'));
     expect(find.text('Cancel Queue'), findsNothing);
     await shot(tester, '7_patient_in_call');
@@ -99,7 +101,7 @@ void main() {
     await waitFor(tester, find.text('Call Next'));
     await openTab(tester, 'History');
     await waitFor(tester, find.text('P002'));
-    await waitFor(tester, find.textContaining(' sec'));
+    await waitFor(tester, find.text('Not connected')); // no video here
     await shot(tester, '8b_doctor_history');
     await shot(tester, '8_doctor_completed');
 
@@ -109,7 +111,7 @@ void main() {
     await waitFor(tester, find.text('No active queue'));
     await joinFromHome(tester);
     // B's call lasted seconds, so the average fell from 10 to about 9 min.
-    await waitFor(tester, find.text('≈ 19 min'));
+    await waitFor(tester, countdownFrom(19));
     await tapText(tester, 'Cancel Queue');
     await waitFor(tester, find.text('Leave the queue?'));
     await shot(tester, '9_patient_cancel_confirm');
