@@ -96,8 +96,8 @@ class RoleGate extends StatefulWidget {
 }
 
 class _RoleGateState extends State<RoleGate> {
-  // Read once per sign-in, not on every rebuild.
-  late final Future<String?> _role = widget.accounts.fetchRole(widget.uid);
+  // Read once per sign-in or retry, not on every rebuild.
+  late Future<String?> _role = widget.accounts.fetchRole(widget.uid);
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +109,22 @@ class _RoleGateState extends State<RoleGate> {
           return widget.isLaunching
               ? const SplashScreen()
               : const LoadingScreen();
+        }
+        if (snapshot.hasError) {
+          return TeleQueueScaffold(
+            title: 'TeleQueue',
+            children: [
+              QueueLoading(
+                key: ObjectKey(_role),
+                what: 'account',
+                failed: true,
+                onRetry: () => setState(() {
+                  _role = widget.accounts.fetchRole(widget.uid);
+                }),
+              ),
+              TextButton(onPressed: signOut, child: const Text('Sign Out')),
+            ],
+          );
         }
         if (snapshot.data == null) {
           return StatusScreen(

@@ -117,6 +117,32 @@ The project has **one simulated doctor and one queue**. Patients go Home → Gen
 - **Dr. B and Dr. C** are placeholders with a disabled Coming Soon button. They cannot be tapped, also with a screen reader, and have no count, estimate or data. Their names are in `doctor_listing_screen.dart`.
 - Several doctors with separate queues are future work only. The report section is `docs/FYP2_Report_Future_Improvement.docx`.
 
+### Patients ahead
+
+Since 30 December 2026, My Queue shows how many patients are ahead as words and as a row of people: the doctor, those ahead, then "You". With more than three ahead, the row ends in a count such as "+5". With large text only the words show. Home shows the words too. The number is the server's position minus one, so it leaves out a patient who is in a call. Covers "Show position and patients ahead" in the proposal, section 5.2.
+
+### Trying again
+
+Since 30 December 2026, a page that cannot load, or has lost its connection, offers a retry (FYP 1 section 6.6). Before, the user had to sign out.
+
+- Nothing to show: a full message with **Try Again**, after an error or after 10 seconds without an answer. It says that a patient keeps their place.
+- Something older to show: the amber notice with a small **Retry**. The app still reconnects by itself.
+- Either button shows "Trying..." for up to 5 seconds, then "Still ..." if nothing arrived. It only reads again and never repeats an action such as joining or calling.
+- A failed role read at sign-in can be tried again too. An account with no role still sees "Account role unavailable".
+- Code: `Reconnect` and `Retrying` (`lib/core/widgets/reconnect.dart`), `OfflineNotice` and `QueueLoading` (`lib/core/widgets/feedback_banner.dart`).
+- Tests: RT-T01 to T05 (`test/widget_test.dart`), T06 (`integration_test/queue_test.dart`).
+
+### Alerts about queue changes
+
+Since 30 December 2026, a waiting patient is told when their place changes, or their wait changes by 5 minutes or more, and why. It answers questions 8 and 12 of the FYP 1 questionnaire.
+
+- A banner slides in at the top of any page with a light vibration and leaves after 6 seconds. Tapping it opens My Queue; swiping up closes it. The reason stays under the estimate in My Queue until the next change.
+- The server decides what changed and saves it as `lastChange` in the patient's queue entry, in the same transaction as the queue change. Reasons: `PATIENT_LEFT`, `PATIENT_CALLED`, `PRIORITY_APPROVED`, `OWN_PRIORITY_APPROVED`, `CALL_LENGTH`. It never says which patient.
+- `waitChangeMinutes` compares both estimates for the same moment, so time that simply passed is not counted.
+- No alert for the countdown, for people joining behind, for a request that is still pending, or for changes from before the app was opened.
+- Only while the app is open. There are no push notifications.
+- Tests: QC-T01 to T05 (`functions/test/changes.test.mjs`), T06 to T08 (`test/widget_test.dart`), T09 (`integration_test/change_test.dart`).
+
 ### The waiting count and estimate
 
 Patients cannot read the queue, so the server now saves its totals in `queueSummary/mainDoctor`: `waitingCount`, `estimatedWaitForNewArrival` and `updatedAt`. It does this in the same transaction as each queue change. Every signed-in user can read it, nobody can write it, and it holds nothing about any patient.
@@ -129,7 +155,7 @@ This is the only backend addition. The functions' names and inputs, the queue or
 
 | v1.2 | Built | Reason |
 | --- | --- | --- |
-| Doctor availability | Not shown for Dr. A | The backend does not record it |
+| Doctor availability | Shown for Dr. A since 30 December 2026 | See `docs/DOCTOR_STATUS.md` |
 | "View Queue / Join Queue" button on the card | The whole card opens Doctor Details | One way to open it |
 | Separate P03 Join Queue screen | Joined from Doctor Details | It would repeat the same doctor and button |
 | "—" for count and estimate on placeholders | Left out | Coming Soon already says it, with less on the screen |

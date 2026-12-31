@@ -7,14 +7,36 @@ import '../../services/queue_service.dart';
 
 /// The doctor's live view of the queue, shared by every doctor tab.
 class DoctorFeed extends ChangeNotifier {
-  DoctorFeed(QueueService queue, PriorityService priority) {
-    _changes = [
-      _follow(queue.doctorState(), (value) => _state = value),
-      _follow(queue.doctorWaitingList(), (value) => _waiting = value),
-      _follow(priority.recentRequests(), (value) => _requests = value),
-    ];
+  DoctorFeed(this._queue, this._priority) {
+    _changes = _listen();
   }
-  late final List<StreamSubscription<void>> _changes;
+  final QueueService _queue;
+  final PriorityService _priority;
+  late List<StreamSubscription<void>> _changes;
+
+  List<StreamSubscription<void>> _listen() => [
+    _follow(_queue.doctorState(), (value) => _state = value),
+    _follow(_queue.doctorWaitingList(), (value) => _waiting = value),
+    _follow(_priority.recentRequests(), (value) => _requests = value),
+  ];
+
+  /// Reads everything again. An error ended the reading.
+  void retry() {
+    _stopListening();
+    _state = null;
+    _waiting = null;
+    _requests = null;
+    failed = false;
+    _changes = _listen();
+    notifyListeners();
+  }
+
+  void _stopListening() {
+    for (final change in _changes) {
+      change.cancel();
+    }
+  }
+
   Live<DoctorState>? _state;
   Live<List<QueueEntry>>? _waiting;
   Live<Map<String, PriorityRequest>>? _requests;
@@ -52,6 +74,8 @@ class DoctorFeed extends ChangeNotifier {
 
   String? get activeEntryId => _state?.value.activeEntryId;
 
+  bool get isOnline => _state?.value.isOnline ?? true;
+
   /// Waiting entries in the order the server will call them.
   List<QueueEntry> get waiting => _waiting?.value ?? const [];
 
@@ -67,9 +91,7 @@ class DoctorFeed extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final change in _changes) {
-      change.cancel();
-    }
+    _stopListening();
     super.dispose();
   }
 }

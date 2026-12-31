@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_illustration.dart';
 import '../../../core/widgets/feedback_banner.dart';
+import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import '../patient_feed.dart';
 import 'waiting_stats.dart';
@@ -12,6 +13,8 @@ import '../../../core/widgets/telequeue_card.dart';
 /// The one simulated doctor. The project has a single queue.
 const doctorName = 'Dr. A';
 const doctorSpecialty = 'General Practitioner';
+const doctorOfflineMessage =
+    'Not taking new patients now. Please check again later.';
 
 /// Shown for a possible future version only. They have no data, no queue and
 /// no action (specification v1.2, section 13).
@@ -66,13 +69,24 @@ class _DoctorCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              const _NameRow(
-                avatar: DoctorAvatar(radius: 32),
+              _NameRow(
+                avatar: DoctorAvatar(
+                  radius: 32,
+                  isEnabled: feed.isDoctorOnline,
+                ),
                 name: '$doctorName — Demo Doctor',
-                trailing: Icon(Icons.chevron_right, color: AppColors.primary),
+                trailing: feed.isDoctorOnline
+                    ? const Icon(Icons.chevron_right, color: AppColors.primary)
+                    : const StatusChip.doctor(isOnline: false),
               ),
               const Divider(height: 32, color: AppColors.border),
-              WaitingStats(feed: feed),
+              if (feed.isDoctorOnline)
+                WaitingStats(feed: feed)
+              else
+                const Text(
+                  doctorOfflineMessage,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
             ],
           ),
         ),

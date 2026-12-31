@@ -72,15 +72,17 @@ class BusyLabel extends StatelessWidget {
 
 /// Builds from a live value. Shows a loading message until there is one, and
 /// never presents unconfirmed data as current.
-class LiveBuilder<T> extends StatelessWidget {
+class LiveBuilder<T> extends StatefulWidget {
   const LiveBuilder({
     super.key,
-    required this.stream,
+    required this.open,
     this.what = 'queue',
     required this.isEmpty,
     required this.builder,
   });
-  final Stream<Live<T>> stream;
+
+  /// Starts reading. Called once, and again for each retry.
+  final Stream<Live<T>> Function() open;
 
   /// Named while it loads.
   final String what;
@@ -91,16 +93,27 @@ class LiveBuilder<T> extends StatelessWidget {
   final Widget Function(BuildContext, Live<T>) builder;
 
   @override
+  State<LiveBuilder<T>> createState() => _LiveBuilderState<T>();
+}
+
+class _LiveBuilderState<T> extends State<LiveBuilder<T>> {
+  late Stream<Live<T>> _stream = widget.open();
+
+  @override
   Widget build(BuildContext context) => StreamBuilder<Live<T>>(
-    stream: stream,
+    stream: _stream,
     builder: (context, snapshot) {
       final live = snapshot.data;
       if (snapshot.hasError ||
           live == null ||
-          (!live.isLive && isEmpty(live.value))) {
-        return QueueLoading(what: what, failed: snapshot.hasError);
+          (!live.isLive && widget.isEmpty(live.value))) {
+        return QueueLoading(
+          what: widget.what,
+          failed: snapshot.hasError,
+          onRetry: () => setState(() => _stream = widget.open()),
+        );
       }
-      return builder(context, live);
+      return widget.builder(context, live);
     },
   );
 }

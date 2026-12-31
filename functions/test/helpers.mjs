@@ -96,10 +96,22 @@ export async function assertQueue(people) {
   assert.ok(new Set(queue.map((e) => e.etaCalculatedForEventSequence)).size <= 1);
 }
 
-export const eventTypes = async () =>
-  (await list('auditEvents'))
-    .sort((a, b) => a.eventSequence - b.eventSequence)
-    .map((e) => e.eventType);
+const ACTOR_ROLES = {
+  JOIN: ['PATIENT'], CANCEL: ['PATIENT'], PRIORITY_REQUEST: ['PATIENT'],
+  CALL_START: ['DOCTOR'], CALL_END: ['DOCTOR', 'PATIENT'],
+  PRIORITY_APPROVE: ['DOCTOR'], PRIORITY_REJECT: ['DOCTOR'],
+  DOCTOR_ONLINE: ['DOCTOR'], DOCTOR_OFFLINE: ['DOCTOR', 'SYSTEM'],
+  SAMPLE_MC_ISSUE: ['DOCTOR'], SAMPLE_MC_DOWNLOAD: ['PATIENT'],
+};
+
+/** The audit event types in order. Also checks that each names a possible role. */
+export async function eventTypes() {
+  const events = (await list('auditEvents')).sort((a, b) => a.eventSequence - b.eventSequence);
+  for (const { eventType, actorRole } of events) {
+    assert.ok(ACTOR_ROLES[eventType].includes(actorRole), `${eventType} by ${actorRole}`);
+  }
+  return events.map((e) => e.eventType);
+}
 
 export const patients = (n) => Promise.all(Array.from({ length: n }, () => user('PATIENT')));
 

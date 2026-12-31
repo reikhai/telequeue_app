@@ -7,11 +7,12 @@ import {
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import {
+  type AuditedEvent,
   consultationRef,
   createEvent,
   db,
   entryRef,
-  EventType,
+  presenceRef,
   requireRole,
   requireUid,
   stateRef,
@@ -36,11 +37,20 @@ const requestRef = (id: string) => db.collection("priorityRequests").doc(id);
 const requestMarkerRef = (entryId: string) =>
   db.collection("priorityRequestByEntry").doc(entryId);
 const MAX_WAITING = 30;
+/** The doctor's app reports every 15 s, so this allows for two lost reports. */
+const DOCTOR_TIMEOUT_MS = 45_000;
 
 interface QueueState {
   /** Approved entries by approval order, then normal entries by arrival. */
   waitingEntryIds: string[];
   activeEntryId: string | null;
+  /** While false, nobody can join or be called. */
+  isOnline: boolean;
+  /**
+   * DISCONNECTED ends by itself when the doctor's app reports again. DOCTOR,
+   * the doctor's own choice, does not.
+   */
+  offlineReason: "DOCTOR" | "DISCONNECTED" | null;
   nextArrivalSequence: number;
   nextEventSequence: number;
   nextApprovalSequence: number;
@@ -89,6 +99,9 @@ function parseState(snapshot: DocumentSnapshot): QueueState {
   return {
     waitingEntryIds: snapshot.get("waitingEntryIds") ?? [],
     activeEntryId: snapshot.get("activeEntryId") ?? null,
+    // Missing until the doctor first changes it.
+    isOnline: snapshot.get("isOnline") ?? true,
+    offlineReason: snapshot.get("offlineReason") ?? null,
     nextArrivalSequence: snapshot.get("nextArrivalSequence") ?? 0,
     nextEventSequence: snapshot.get("nextEventSequence") ?? 0,
     nextApprovalSequence: snapshot.get("nextApprovalSequence") ?? 0,
@@ -146,14 +159,64 @@ const NO_ESTIMATE = {
   etaCalculatedForEventSequence: null,
 };
 
+/** Why a patient's place or wait changed. Never says which patient. */
+type ChangeReason =
+  | "PATIENT_LEFT"
+  | "PATIENT_CALLED"
+  | "PRIORITY_APPROVED"
+  | "OWN_PRIORITY_APPROVED"
+  | "CALL_LENGTH";
+
+/** A wait that changes by less, with the same place, is not worth an alert. */
+const NOTABLE_WAIT_CHANGE_MIN = 5;
+
+/**
+ * Saves the estimates. With `change`, also tells each patient whose place or
+ * wait changed notably why, as lastChange. Both waits are worked out for the
+ * same moment, so time that simply passed is not part of the change.
+ */
 function updateEstimates(
   tx: Transaction,
   ids: string[],
   state: QueueState,
   activeStart: Timestamp | null,
+  change?: {
+    before: QueueState;
+    activeStartBefore: Timestamp | null;
+    reasonFor: (id: string) => ChangeReason;
+  },
 ): void {
+  const old =
+    change &&
+    estimateFields(
+      change.before.waitingEntryIds,
+      change.before,
+      change.activeStartBefore,
+    );
   for (const [id, fields] of estimateFields(ids, state, activeStart)) {
-    tx.update(entryRef(id), fields);
+    const previous = old?.get(id);
+    if (!change || !previous) {
+      tx.update(entryRef(id), fields);
+      continue;
+    }
+    const reason = change.reasonFor(id);
+    const placesMoved = previous.position - fields.position; // up is positive
+    const waitChangeMinutes = fields.etaEmaMinutes - previous.etaEmaMinutes;
+    const isNotable =
+      placesMoved !== 0 ||
+      Math.abs(waitChangeMinutes) >= NOTABLE_WAIT_CHANGE_MIN ||
+      reason === "OWN_PRIORITY_APPROVED";
+    tx.update(entryRef(id), {
+      ...fields,
+      ...(isNotable && {
+        lastChange: {
+          reason,
+          placesMoved,
+          waitChangeMinutes,
+          eventSequence: state.nextEventSequence + 1,
+        },
+      }),
+    });
   }
 }
 
@@ -168,9 +231,12 @@ function summaryFields(state: QueueState, activeStart: Timestamp | null) {
     activeStart,
   ).get("new-arrival")!;
   // A call past its expected length leaves no time to estimate from, and zero
-  // would wrongly promise an immediate call.
-  const isUnknown = activeStart !== null && preview.etaEmaMinutes === 0;
+  // would wrongly promise an immediate call. Nor can anyone say when an
+  // offline doctor will be back.
+  const isUnknown =
+    !state.isOnline || (activeStart !== null && preview.etaEmaMinutes === 0);
   return {
+    isOnline: state.isOnline,
     waitingCount: state.waitingEntryIds.length,
     estimatedWaitForNewArrival: isUnknown ? null : preview.etaEmaMinutes,
     updatedAt: preview.etaCalculatedAt,
@@ -188,7 +254,7 @@ function commitEvent(
   state: QueueState,
   change: Partial<QueueState>,
   activeStart: Timestamp | null | undefined,
-  event: { actorId: string; entryId: string; eventType: EventType },
+  event: AuditedEvent,
   metadata: Record<string, string | number> = {},
 ): void {
   const eventSequence = state.nextEventSequence + 1;
@@ -206,7 +272,7 @@ export const joinQueue = onCall(async (request) => {
   return db.runTransaction(async (tx) => {
     const stateSnapshot = await tx.get(stateRef);
     const marker = await tx.get(markerRef(uid));
-    await requireRole(tx, uid, "PATIENT");
+    const actorRole = await requireRole(tx, uid, "PATIENT");
     const state = parseState(stateSnapshot);
     if (marker.exists) {
       throw new HttpsError(
@@ -214,8 +280,15 @@ export const joinQueue = onCall(async (request) => {
         "You already have an active queue entry.",
       );
     }
+    if (!state.isOnline) {
+      throw new HttpsError("failed-precondition", "The doctor is offline.");
+    }
     if (state.waitingEntryIds.length >= MAX_WAITING) {
       throw new HttpsError("resource-exhausted", "The demo queue is full.");
+    }
+
+    if (await isDoctorGone(tx, state)) {
+      throw new HttpsError("failed-precondition", "The doctor is offline.");
     }
 
     const activeStart = await readActiveStart(tx, state);
@@ -236,6 +309,7 @@ export const joinQueue = onCall(async (request) => {
       priorityTier: "NORMAL",
       approvalSequence: null,
       priorityRequestId: null,
+      lastChange: null,
     });
     tx.create(markerRef(uid), { entryId: entry.id });
     updateEstimates(tx, state.waitingEntryIds, state, activeStart);
@@ -247,7 +321,7 @@ export const joinQueue = onCall(async (request) => {
         waitingEntryIds,
       },
       activeStart,
-      { actorId: uid, entryId: entry.id, eventType: "JOIN" },
+      { actorId: uid, actorRole, entryId: entry.id, eventType: "JOIN" },
     );
     return { entryId: entry.id, position: own.position };
   }, TRANSACTION);
@@ -261,7 +335,7 @@ export const cancelQueue = onCall(async (request) => {
     // The entry comes from the caller's own marker, never from the request, so
     // nobody can name another patient's entry.
     const marker = await tx.get(markerRef(uid));
-    await requireRole(tx, uid, "PATIENT");
+    const actorRole = await requireRole(tx, uid, "PATIENT");
     const state = parseState(stateSnapshot);
     if (!marker.exists) throw new HttpsError("not-found", "No active entry.");
     const entryId: string = marker.get("entryId");
@@ -278,13 +352,17 @@ export const cancelQueue = onCall(async (request) => {
     const remaining = state.waitingEntryIds.filter((id) => id !== entryId);
     tx.update(entry.ref, { state: "CANCELLED", ...NO_ESTIMATE });
     tx.delete(marker.ref);
-    updateEstimates(tx, remaining, state, activeStart);
+    updateEstimates(tx, remaining, state, activeStart, {
+      before: state,
+      activeStartBefore: activeStart,
+      reasonFor: () => "PATIENT_LEFT",
+    });
     commitEvent(
       tx,
       state,
       { waitingEntryIds: remaining },
       activeStart,
-      { actorId: uid, entryId, eventType: "CANCEL" },
+      { actorId: uid, actorRole, entryId, eventType: "CANCEL" },
     );
     return { cancelled: true };
   }, TRANSACTION);
@@ -295,12 +373,18 @@ export const callNext = onCall(async (request) => {
 
   return db.runTransaction(async (tx) => {
     const stateSnapshot = await tx.get(stateRef);
-    await requireRole(tx, uid, "DOCTOR");
+    const actorRole = await requireRole(tx, uid, "DOCTOR");
     const state = parseState(stateSnapshot);
     if (state.activeEntryId) {
       throw new HttpsError(
         "failed-precondition",
         "A consultation is already active.",
+      );
+    }
+    if (!state.isOnline) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Go online before calling a patient.",
       );
     }
     const [entryId, ...remaining] = state.waitingEntryIds;
@@ -329,15 +413,134 @@ export const callNext = onCall(async (request) => {
       mediaStatus: "ACTIVE",
       mediaClosedAt: null,
     });
-    updateEstimates(tx, remaining, state, startAt);
+    updateEstimates(tx, remaining, state, startAt, {
+      before: state,
+      activeStartBefore: null,
+      reasonFor: () => "PATIENT_CALLED",
+    });
     commitEvent(
       tx,
       state,
       { activeEntryId: entryId, waitingEntryIds: remaining },
       startAt,
-      { actorId: uid, entryId, eventType: "CALL_START" },
+      { actorId: uid, actorRole, entryId, eventType: "CALL_START" },
     );
     return { entryId };
+  }, TRANSACTION);
+});
+
+/**
+ * Whether the doctor's app has stopped reporting. Never during a call: losing
+ * the connection must not end it. Call before any write.
+ */
+async function isDoctorGone(
+  tx: Transaction,
+  state: QueueState,
+): Promise<boolean> {
+  if (state.activeEntryId) return false;
+  const lastSeenAt: Timestamp | undefined = (await tx.get(presenceRef)).get(
+    "lastSeenAt",
+  );
+  return (
+    lastSeenAt !== undefined &&
+    Date.now() - lastSeenAt.toMillis() > DOCTOR_TIMEOUT_MS
+  );
+}
+
+/** Saves a changed status. There must be no active call. */
+function changeStatus(
+  tx: Transaction,
+  state: QueueState,
+  actor: Pick<AuditedEvent, "actorId" | "actorRole">,
+  isOnline: boolean,
+  reason: "DOCTOR" | "DISCONNECTED",
+): void {
+  // The time spent offline is not part of the old estimates.
+  if (isOnline) updateEstimates(tx, state.waitingEntryIds, state, null);
+  commitEvent(
+    tx,
+    state,
+    { isOnline, offlineReason: isOnline ? null : reason },
+    null,
+    {
+      ...actor,
+      entryId: null,
+      eventType: isOnline ? "DOCTOR_ONLINE" : "DOCTOR_OFFLINE",
+    },
+    { reason },
+  );
+}
+
+/**
+ * The doctor's app calls this every 15 seconds while it is open. It ends an
+ * offline status that came from losing contact.
+ */
+export const doctorHeartbeat = onCall(async (request) => {
+  const uid = requireUid(request);
+  return db.runTransaction(async (tx) => {
+    const stateSnapshot = await tx.get(stateRef);
+    const actorRole = await requireRole(tx, uid, "DOCTOR");
+    const state = parseState(stateSnapshot);
+    tx.set(presenceRef, { lastSeenAt: Timestamp.now() });
+    const isBack = !state.isOnline && state.offlineReason === "DISCONNECTED";
+    if (isBack) changeStatus(tx, state, { actorId: uid, actorRole }, true, "DISCONNECTED");
+    return { isOnline: state.isOnline || isBack };
+  }, TRANSACTION);
+});
+
+/**
+ * A patient's app calls this when it sees no more reports. Only the server's
+ * clock decides, so a patient cannot put the doctor offline.
+ */
+export const checkDoctorPresence = onCall(async (request) => {
+  const uid = requireUid(request);
+  return db.runTransaction(async (tx) => {
+    const stateSnapshot = await tx.get(stateRef);
+    await requireRole(tx, uid, "PATIENT", "DOCTOR");
+    const state = parseState(stateSnapshot);
+    if (!state.isOnline || !(await isDoctorGone(tx, state))) {
+      return { isOnline: state.isOnline };
+    }
+    changeStatus(
+      tx,
+      state,
+      { actorId: "SYSTEM", actorRole: "SYSTEM" },
+      false,
+      "DISCONNECTED",
+    );
+    return { isOnline: false };
+  }, TRANSACTION);
+});
+
+/**
+ * The doctor's simulated online or offline status. Patients who are waiting
+ * keep their places, and the EMA does not change.
+ */
+export const setDoctorOnline = onCall(async (request) => {
+  const uid = requireUid(request);
+  const isOnline: unknown = request.data?.isOnline;
+  if (typeof isOnline !== "boolean") {
+    throw new HttpsError("invalid-argument", "isOnline must be true or false.");
+  }
+
+  return db.runTransaction(async (tx) => {
+    const stateSnapshot = await tx.get(stateRef);
+    const actorRole = await requireRole(tx, uid, "DOCTOR");
+    const state = parseState(stateSnapshot);
+    // A repeated request changes nothing and adds no event.
+    if (state.isOnline === isOnline) {
+      // Choosing offline also keeps a lost connection from ending it.
+      if (!isOnline) tx.update(stateRef, { offlineReason: "DOCTOR" });
+      return { isOnline };
+    }
+    if (state.activeEntryId) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Complete the consultation before going offline.",
+      );
+    }
+    changeStatus(tx, state, { actorId: uid, actorRole }, isOnline, "DOCTOR");
+    return { isOnline };
   }, TRANSACTION);
 });
 
@@ -347,7 +550,7 @@ export const completeCall = onCall(async (request) => {
 
   return db.runTransaction(async (tx) => {
     const stateSnapshot = await tx.get(stateRef);
-    const role = await requireRole(tx, uid, "DOCTOR", "PATIENT");
+    const actorRole = await requireRole(tx, uid, "DOCTOR", "PATIENT");
     const state = parseState(stateSnapshot);
     const entryId = state.activeEntryId;
     if (!entryId) {
@@ -359,7 +562,7 @@ export const completeCall = onCall(async (request) => {
       throw new HttpsError("failed-precondition", "Call state inconsistent.");
     }
     const participantId =
-      role === "DOCTOR" ? consultation.get("doctorId") : entry.get("patientId");
+      actorRole === "DOCTOR" ? consultation.get("doctorId") : entry.get("patientId");
     if (participantId !== uid) {
       throw new HttpsError("permission-denied", "This is not your call.");
     }
@@ -393,13 +596,18 @@ export const completeCall = onCall(async (request) => {
       state.waitingEntryIds,
       { ...state, prediction },
       null,
+      {
+        before: state,
+        activeStartBefore: startAt,
+        reasonFor: () => "CALL_LENGTH",
+      },
     );
     commitEvent(
       tx,
       state,
       { activeEntryId: null, prediction },
       null,
-      { actorId: uid, entryId, eventType: "CALL_END" },
+      { actorId: uid, actorRole, entryId, eventType: "CALL_END" },
       { durationMinutes, emaMeanMin: prediction.emaMeanMin },
     );
     return { entryId, durationMinutes };
@@ -414,7 +622,7 @@ export const requestPriority = onCall(async (request) => {
     const stateSnapshot = await tx.get(stateRef);
     // As in cancelQueue, the entry comes from the caller's own marker.
     const marker = await tx.get(markerRef(uid));
-    await requireRole(tx, uid, "PATIENT");
+    const actorRole = await requireRole(tx, uid, "PATIENT");
     const state = parseState(stateSnapshot);
     if (!marker.exists) {
       throw new HttpsError("failed-precondition", "Join the queue first.");
@@ -454,7 +662,7 @@ export const requestPriority = onCall(async (request) => {
       state,
       {},
       undefined,
-      { actorId: uid, entryId, eventType: "PRIORITY_REQUEST" },
+      { actorId: uid, actorRole, entryId, eventType: "PRIORITY_REQUEST" },
       { requestId: review.id },
     );
     return { requestId: review.id, status: "PENDING" };
@@ -477,7 +685,7 @@ export const reviewPriority = onCall(async (request) => {
 
   return db.runTransaction(async (tx) => {
     const stateSnapshot = await tx.get(stateRef);
-    await requireRole(tx, uid, "DOCTOR");
+    const actorRole = await requireRole(tx, uid, "DOCTOR");
     const state = parseState(stateSnapshot);
     const review = await tx.get(requestRef(requestId));
     if (review.get("status") !== "PENDING") {
@@ -515,7 +723,7 @@ export const reviewPriority = onCall(async (request) => {
         state,
         {},
         undefined,
-        { actorId: uid, entryId, eventType: "PRIORITY_REJECT" },
+        { actorId: uid, actorRole, entryId, eventType: "PRIORITY_REJECT" },
         { requestId },
       );
       return { status: decision, entryId, approvalSequence: null };
@@ -535,13 +743,18 @@ export const reviewPriority = onCall(async (request) => {
 
     tx.update(review.ref, { ...decided, approvalSequence });
     tx.update(entry.ref, { priorityTier: "APPROVED", approvalSequence });
-    updateEstimates(tx, reordered, state, activeStart);
+    updateEstimates(tx, reordered, state, activeStart, {
+      before: state,
+      activeStartBefore: activeStart,
+      reasonFor: (id) =>
+        id === entryId ? "OWN_PRIORITY_APPROVED" : "PRIORITY_APPROVED",
+    });
     commitEvent(
       tx,
       state,
       { waitingEntryIds: reordered, nextApprovalSequence: approvalSequence },
       activeStart,
-      { actorId: uid, entryId, eventType: "PRIORITY_APPROVE" },
+      { actorId: uid, actorRole, entryId, eventType: "PRIORITY_APPROVE" },
       { requestId, approvalSequence },
     );
     return { status: decision, entryId, approvalSequence };

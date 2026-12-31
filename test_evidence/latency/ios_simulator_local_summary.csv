@@ -1,0 +1,4 @@
+event,samples,min_ms,median_ms,p95_ms,max_ms,median_server_answer_ms,warm_up_ms
+position_and_estimate,25,42,78,92,104,49,970
+doctor_status,25,39,64,69,79,35,1441
+priority_review_status,25,42,66,86,87,46,959

@@ -26,11 +26,9 @@ class PriorityStatusCard extends StatefulWidget {
 }
 
 class _PriorityStatusCardState extends State<PriorityStatusCard> {
-  late final _request = widget.priority.watchRequest(widget.requestId);
-
   @override
   Widget build(BuildContext context) => LiveBuilder<PriorityRequest?>(
-    stream: _request,
+    open: () => widget.priority.watchRequest(widget.requestId),
     isEmpty: (request) => request == null,
     builder: (context, live) {
       final request = live.value;

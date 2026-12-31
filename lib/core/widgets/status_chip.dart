@@ -4,7 +4,24 @@ import '../theme/app_colors.dart';
 
 /// A state shown as text with an icon, never by colour alone.
 class StatusChip extends StatelessWidget {
-  const StatusChip._(this.label, this.icon, this.color, this.background);
+  const StatusChip._(
+    this.label,
+    this.icon,
+    this.color,
+    this.background, {
+    this.hasMenu = false,
+  });
+
+  /// Whether the doctor is taking patients. [hasMenu] adds an arrow, for where
+  /// it can be changed.
+  const StatusChip.doctor({required bool isOnline, bool hasMenu = false})
+    : this._(
+        isOnline ? 'Online' : 'Offline',
+        isOnline ? Icons.check_circle_outline : Icons.bedtime_outlined,
+        isOnline ? AppColors.onSuccessSoft : AppColors.onNeutralSoft,
+        isOnline ? AppColors.successSoft : AppColors.neutralSoft,
+        hasMenu: hasMenu,
+      );
 
   const StatusChip.inCall()
     : this._(
@@ -64,6 +81,7 @@ class StatusChip extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Color background;
+  final bool hasMenu;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -87,6 +105,7 @@ class StatusChip extends StatelessWidget {
             ),
           ),
         ),
+        if (hasMenu) Icon(Icons.expand_more, size: 18, color: color),
       ],
     ),
   );

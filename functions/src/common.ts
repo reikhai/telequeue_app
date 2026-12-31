@@ -19,6 +19,8 @@ export const stateRef = db.doc("systemState/mainDoctor");
 // The only thing patients may know about the whole queue: how many wait, and
 // the estimate for someone who would join now.
 export const summaryRef = db.doc("queueSummary/mainDoctor");
+/** When the doctor's app last reported in. Missing until it first does. */
+export const presenceRef = db.doc("doctorPresence/mainDoctor");
 export const entryRef = (id: string) => db.collection("queueEntries").doc(id);
 export const consultationRef = (id: string) => db.collection("consultations").doc(id);
 
@@ -57,8 +59,22 @@ export type EventType =
   | "PRIORITY_REQUEST"
   | "PRIORITY_APPROVE"
   | "PRIORITY_REJECT"
+  | "DOCTOR_ONLINE"
+  | "DOCTOR_OFFLINE"
   | "SAMPLE_MC_ISSUE"
   | "SAMPLE_MC_DOWNLOAD";
+
+/**
+ * Who did what. The role is the one the server checked for this action, never
+ * one the app sent. SYSTEM is the server acting by its own clock.
+ */
+export interface AuditedEvent {
+  actorId: string;
+  actorRole: Role | "SYSTEM";
+  /** Null for an event about the doctor, not a patient's entry. */
+  entryId: string | null;
+  eventType: EventType;
+}
 
 /**
  * Saves an audit event. Events have their own counter in systemState, so
@@ -68,7 +84,7 @@ export type EventType =
 export function recordEvent(
   tx: Transaction,
   state: DocumentSnapshot,
-  event: { actorId: string; entryId: string; eventType: EventType },
+  event: AuditedEvent,
   metadata: Record<string, string | number> = {},
 ): void {
   const eventSequence = (state.get("nextEventSequence") ?? 0) + 1;
@@ -79,7 +95,7 @@ export function recordEvent(
 export function createEvent(
   tx: Transaction,
   eventSequence: number,
-  event: { actorId: string; entryId: string; eventType: EventType },
+  event: AuditedEvent,
   metadata: Record<string, string | number>,
 ): void {
   // create() fails if the ID exists, so an event can never be overwritten.

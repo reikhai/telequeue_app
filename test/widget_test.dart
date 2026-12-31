@@ -13,6 +13,7 @@ import 'package:telequeue_app/core/widgets/feedback_banner.dart';
 import 'package:telequeue_app/core/widgets/queue_actions.dart';
 import 'package:telequeue_app/features/auth/presentation/login_screen.dart';
 import 'package:telequeue_app/features/patient/presentation/patient_shell.dart';
+import 'package:telequeue_app/features/patient/queue_change_text.dart';
 import 'package:telequeue_app/features/patient/presentation/wait_countdown.dart';
 import 'package:telequeue_app/services/account_service.dart';
 import 'package:telequeue_app/services/priority_service.dart';
@@ -62,7 +63,11 @@ class Feed<T> {
   void set(T value, {bool isLive = true}) =>
       _changes.add(_latest = Live(value, isLive: isLive));
 
+  /// Fails new readers until it is cleared, as Firestore does.
+  Object? error;
+
   Stream<Live<T>> watch() async* {
+    if (error case final error?) throw error;
     yield _latest;
     yield* _changes.stream;
   }
@@ -93,6 +98,10 @@ class FakeQueue implements QueueService {
   @override
   Stream<Live<List<QueueEntry>>> completedCalls() => completed.watch();
 
+  int reconnects = 0;
+  @override
+  Future<void> reconnect() async => reconnects++;
+
   Future<void> _call(String name) async {
     calls.add(name);
     if (failure != null) throw failure!;
@@ -110,6 +119,18 @@ class FakeQueue implements QueueService {
 
   @override
   Future<void> completeCall() => _call('completeCall');
+  // Counted apart from the actions people take.
+  final lastSeen = Feed<DateTime?>(const Live(null));
+  int reports = 0;
+  int checks = 0;
+  @override
+  Future<void> reportDoctorPresent() async => reports++;
+  @override
+  Stream<Live<DateTime?>> doctorLastSeen() => lastSeen.watch();
+  @override
+  Future<void> checkDoctorPresence() async => checks++;
+  @override
+  Future<void> setOnline(bool isOnline) => _call('setOnline $isOnline');
 }
 
 class FakePriority implements PriorityService {
@@ -266,6 +287,7 @@ QueueEntry entryAt(
   bool approved = false,
   bool connected = false,
   DateTime? estimatedAt,
+  QueueChange? change,
 }) => QueueEntry(
   id: 'entry${arrival ?? position}',
   state: state,
@@ -277,6 +299,7 @@ QueueEntry entryAt(
   joinedAt: DateTime(2026, 12, 22, 10, position),
   priorityRequestId: request,
   isApproved: approved,
+  lastChange: change,
   callStartedAt: state == 'WAITING' ? null : DateTime(2026, 12, 22, 10),
   callEndedAt: state == 'COMPLETED' ? DateTime(2026, 12, 22, 10, 7, 24) : null,
   callConnectedAt: connected || state == 'COMPLETED'
@@ -433,7 +456,9 @@ void main() {
   testWidgets('failed profile read blocks access', (tester) async {
     accounts.roleReadFails = true;
     await signIn(tester, 'patient');
-    expect(find.textContaining('Account role unavailable'), findsOneWidget);
+    expect(find.text('Could not load the account'), findsOneWidget);
+    expect(find.text('Sign Out'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('unknown role blocks access', (tester) async {
@@ -460,7 +485,7 @@ void main() {
     queue.entry.set(entryAt(2));
     queue.marker.set('entry2');
     await tester.pumpAndSettle();
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Queue position 2'), findsOneWidget);
     expect(find.text('≈ 10:00'), findsOneWidget);
     expect(
       find.textContaining('May change · Last updated 10:30'),
@@ -724,7 +749,7 @@ void main() {
     expect(find.text('Submit Request'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Queue position 2'), findsOneWidget);
     expect(find.text('≈ 10:00'), findsOneWidget);
     expect(find.text('Pending review'), findsOneWidget);
     expect(find.text('Request Priority Review'), findsNothing);
@@ -827,7 +852,7 @@ void main() {
     await tapVisible(tester, 'Emergency Help');
     expect(find.text('TeleQueue cannot help in an emergency.'), findsOneWidget);
     await tapVisible(tester, 'Back to Queue');
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Queue position 2'), findsOneWidget);
     expect(queue.calls, isEmpty);
     expect(priority.calls, isEmpty);
   });
@@ -1074,7 +1099,7 @@ void main() {
   testWidgets('the clock starts only when both are connected', (tester) async {
     video.markFailure = const QueueException('Not both connected yet.');
     final session = await joinVideo(tester, 'doctor');
-    final clock = find.textContaining(RegExp(r'^\d\d:\d\d:\d\d$'));
+    final clock = find.textContaining(RegExp(r'^\d{2,}:\d\d:\d\d$'));
     session.show(VideoStatus.connected);
     await tester.pump(const Duration(seconds: 5));
     expect(video.marks, 0); // alone
@@ -1480,6 +1505,361 @@ void main() {
     expect(find.text('Decision'), findsOneWidget);
     expect(find.textContaining('10:15'), findsOneWidget);
     expect(find.textContaining('10:20'), findsOneWidget);
+  });
+
+  testWidgets('DS-T08: the doctor changes status from a bottom sheet', (
+    tester,
+  ) async {
+    queue.waiting.set([entryAt(1)]);
+    await signIn(tester, 'doctor', tab: 'Home');
+    await tapVisible(tester, 'Online');
+    expect(find.text('Go offline?'), findsOneWidget);
+    await tapVisible(tester, 'Stay Online');
+    expect(queue.calls, isEmpty);
+    await tapVisible(tester, 'Online');
+    await tapVisible(tester, 'Go Offline');
+    expect(queue.calls, ['setOnline false']);
+    // Only the server's answer changes the screen.
+    expect(find.text('Online'), findsOneWidget);
+    queue.state.set(const DoctorState(isOnline: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Offline'), findsOneWidget);
+    await checkAccessible(tester);
+    await openTab(tester, 'Queue');
+    expect(isEnabled(tester, 'Call Next'), isFalse);
+    expect(find.text('Paused'), findsOneWidget);
+    await checkAccessible(tester);
+    await openTab(tester, 'Home');
+    await tapVisible(tester, 'Offline');
+    await tapVisible(tester, 'Go Online');
+    expect(queue.calls.last, 'setOnline true');
+  });
+
+  testWidgets('DS-T09: no status change during a call, and errors are shown', (
+    tester,
+  ) async {
+    queue.state.set(const DoctorState(activeEntryId: 'entry1'));
+    await signIn(tester, 'doctor', tab: 'Home');
+    await tapVisible(tester, 'Online');
+    expect(find.text('You are in a call'), findsOneWidget);
+    await tapVisible(tester, 'Close');
+    queue.state.set(const DoctorState());
+    await tester.pumpAndSettle();
+    queue.failure = const QueueException('Refused.');
+    await tapVisible(tester, 'Online');
+    await tapVisible(tester, 'Go Offline');
+    expect(find.text('Refused.'), findsOneWidget);
+  });
+
+  testWidgets('DS-T10: patients cannot join an offline doctor', (tester) async {
+    queue.summary.set(const QueueSummary(waitingCount: 2, isOnline: false));
+    await signIn(tester, 'patient', tab: 'Home');
+    await tapVisible(tester, 'General Practitioner');
+    expect(find.text('Offline'), findsOneWidget);
+    await checkAccessible(tester);
+    await tapVisible(tester, 'Dr. A — Demo Doctor');
+    expect(isEnabled(tester, 'Join Queue'), isFalse);
+    await checkAccessible(tester);
+    queue.summary.set(const QueueSummary(waitingCount: 2));
+    await tester.pumpAndSettle();
+    expect(isEnabled(tester, 'Join Queue'), isTrue);
+  });
+
+  testWidgets('DS-T11: a waiting patient sees a pause and can still leave', (
+    tester,
+  ) async {
+    queue.marker.set('entry2');
+    queue.entry.set(entryAt(2));
+    queue.summary.set(const QueueSummary(waitingCount: 2, isOnline: false));
+    await signIn(tester, 'patient');
+    expect(find.text('Paused'), findsOneWidget);
+    expect(
+      find.text('The doctor is offline. You keep your place.'),
+      findsOneWidget,
+    );
+    expect(isEnabled(tester, 'Cancel Queue'), isTrue);
+    await checkAccessible(tester);
+    await openTab(tester, 'Home');
+    expect(find.text('The doctor is offline'), findsOneWidget);
+    queue.summary.set(const QueueSummary(waitingCount: 2));
+    await openTab(tester, 'Queue');
+    expect(find.text('Paused'), findsNothing);
+  });
+
+  testWidgets('DS-T17: the doctor app reports only while it is open', (
+    tester,
+  ) async {
+    await signIn(tester, 'doctor');
+    final start = queue.reports;
+    expect(start, greaterThan(0));
+    await tester.pump(const Duration(seconds: 15));
+    expect(queue.reports, start + 1);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(minutes: 1));
+    expect(queue.reports, start + 1);
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(queue.reports, start + 2); // at once
+    await openTab(tester, 'Profile');
+    await tapVisible(tester, 'Sign Out');
+    final end = queue.reports;
+    await tester.pump(const Duration(minutes: 1));
+    expect(queue.reports, end);
+  });
+
+  testWidgets('DS-T18: a patient app asks the server when reports stop', (
+    tester,
+  ) async {
+    await signIn(tester, 'patient');
+    await tester.pump(const Duration(minutes: 2));
+    expect(queue.checks, 0); // no doctor app has ever reported
+    queue.lastSeen.set(DateTime(2026, 12, 30, 10));
+    await tester.pump();
+    expect(queue.checks, 1); // the first report seen may be old
+    await tester.pump(const Duration(seconds: 40));
+    queue.lastSeen.set(DateTime(2026, 12, 30, 10, 0, 15));
+    await tester.pump(const Duration(seconds: 40));
+    expect(queue.checks, 1);
+    await tester.pump(const Duration(seconds: 10));
+    expect(queue.checks, 2);
+    await tester.pump(const Duration(seconds: 15));
+    expect(queue.checks, 3);
+    queue.summary.set(const QueueSummary(waitingCount: 0, isOnline: false));
+    await tester.pump(const Duration(minutes: 1));
+    expect(queue.checks, 3); // already known
+  });
+
+  testWidgets('QA-T01: patients ahead, live and in words', (tester) async {
+    queue.marker.set('entry9');
+    queue.entry.set(entryAt(3, arrival: 9));
+    await signIn(tester, 'patient', tab: 'Home');
+    expect(find.text('2 patients ahead of you'), findsOneWidget);
+    await openTab(tester, 'Queue');
+    expect(find.text('2 patients ahead of you'), findsOneWidget);
+    expect(find.text('Queue position 3'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('3'), findsNothing); // that one is You
+    expect(find.text('You'), findsOneWidget);
+    await checkAccessible(tester);
+
+    queue.entry.set(entryAt(2, arrival: 9));
+    await tester.pumpAndSettle();
+    expect(find.text('1 patient ahead of you'), findsOneWidget);
+    queue.entry.set(entryAt(1, arrival: 9));
+    await tester.pumpAndSettle();
+    expect(find.text('No one ahead of you'), findsOneWidget);
+  });
+
+  testWidgets('QA-T02: a long line ends in a count and fits a small phone', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(320, 568)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    queue.marker.set('entry1');
+    queue.entry.set(entryAt(4, arrival: 1));
+    await signIn(tester, 'patient');
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('more'), findsNothing);
+    queue.entry.set(entryAt(30, arrival: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('29 patients ahead of you'), findsOneWidget);
+    expect(find.text('+27'), findsOneWidget);
+    await checkAccessible(tester);
+  });
+
+  QueueChange change(int sequence, String reason, int places, double wait) =>
+      QueueChange(
+        reason: reason,
+        placesMoved: places,
+        waitChangeMinutes: wait,
+        eventSequence: sequence,
+      );
+
+  test('QC-T06: every change in words', () {
+    final overtaken = change(1, 'PRIORITY_APPROVED', -1, 10);
+    expect(overtaken.title, 'You moved back 1 place');
+    expect(
+      overtaken.message,
+      'The doctor approved a Priority Review. '
+      'Your wait is about 10 min longer.',
+    );
+    expect(
+      overtaken.summary,
+      'Back 1 place, 10 min longer: the doctor approved a Priority Review',
+    );
+    final called = change(2, 'PATIENT_CALLED', 1, 0.01);
+    expect(called.title, 'You moved up 1 place');
+    expect(called.message, 'The doctor called the next patient.');
+    final own = change(3, 'OWN_PRIORITY_APPROVED', 2, -20);
+    expect(own.title, 'You moved up 2 places');
+    expect(change(4, 'OWN_PRIORITY_APPROVED', 0, 0).isBetter, isTrue);
+    final length = change(5, 'CALL_LENGTH', 0, -8);
+    expect(length.title, 'Your wait is shorter');
+    expect(
+      length.message,
+      'The last consultation was shorter than expected. '
+      'Your wait is about 8 min shorter.',
+    );
+  });
+
+  testWidgets('QC-T07: a banner over any page, and a reason that stays', (
+    tester,
+  ) async {
+    queue.marker.set('entry9');
+    final old = change(4, 'PATIENT_LEFT', 1, -10);
+    queue.entry.set(entryAt(3, arrival: 9, change: old));
+    await signIn(tester, 'patient', tab: 'Home');
+    expect(find.text('You moved up 1 place'), findsNothing); // old news
+    await tapVisible(tester, 'Emergency Help');
+
+    final news = change(7, 'PRIORITY_APPROVED', -1, 10);
+    queue.entry.set(entryAt(4, arrival: 9, change: news));
+    await tester.pumpAndSettle();
+    expect(find.text('You moved back 1 place'), findsOneWidget);
+    await checkAccessible(tester);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('You moved back 1 place'), findsNothing);
+    // The same change arriving again is not news.
+    queue.entry.set(entryAt(4, arrival: 9, change: news));
+    await tester.pumpAndSettle();
+    expect(find.text('You moved back 1 place'), findsNothing);
+
+    final next = change(8, 'PATIENT_LEFT', 1, -10);
+    queue.entry.set(entryAt(3, arrival: 9, change: next));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('You moved up 1 place')); // opens My Queue
+    await tester.pumpAndSettle();
+    expect(find.text('You moved up 1 place'), findsNothing);
+    expect(find.text('Queue position 3'), findsOneWidget);
+    expect(find.text(next.summary), findsOneWidget);
+    await checkAccessible(tester);
+  });
+
+  testWidgets('QC-T08: a call replaces the banner; swiping up closes it', (
+    tester,
+  ) async {
+    queue.marker.set('entry9');
+    queue.entry.set(entryAt(3, arrival: 9));
+    await signIn(tester, 'patient');
+    queue.entry.set(
+      entryAt(2, arrival: 9, change: change(5, 'PATIENT_CALLED', 1, 0)),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('You moved up 1 place'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(find.text('You moved up 1 place'), findsNothing);
+    queue.entry.set(
+      entryAt(1, arrival: 9, change: change(6, 'PATIENT_LEFT', 1, -10)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('You moved up 1 place'), findsOneWidget);
+    queue.entry.set(entryAt(1, arrival: 9, state: 'IN_CALL'));
+    await tester.pumpAndSettle();
+    expect(find.text('You moved up 1 place'), findsNothing);
+    expect(find.text('Incoming video call'), findsOneWidget);
+  });
+
+  testWidgets('RT-T01: a failed load can be tried again: patient', (
+    tester,
+  ) async {
+    queue.marker
+      ..set('entry2')
+      ..error = Exception('no');
+    queue.entry.set(entryAt(2));
+    await signIn(tester, 'patient');
+    expect(find.text('Could not load the queue'), findsOneWidget);
+    await checkAccessible(tester);
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    expect(find.text('Trying...'), findsOneWidget);
+    expect(queue.reconnects, 1);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Still could not load the queue'), findsOneWidget);
+    queue.marker.error = null;
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Queue position 2'), findsOneWidget);
+    expect(queue.calls, isEmpty); // nothing is done again, only read
+  });
+
+  testWidgets('RT-T02: a failed load can be tried again: doctor', (
+    tester,
+  ) async {
+    queue.waiting
+      ..set([entryAt(1)])
+      ..error = Exception('no');
+    queue.completed.error = Exception('no');
+    await signIn(tester, 'doctor');
+    await openTab(tester, 'History');
+    expect(find.text('Could not load the queue'), findsOneWidget);
+    queue.completed.error = null;
+    await tapVisible(tester, 'Try Again');
+    expect(find.text('No completed consultations yet.'), findsOneWidget);
+    await openTab(tester, 'Queue');
+    queue.waiting.error = null;
+    await tapVisible(tester, 'Try Again');
+    expect(find.text('P001'), findsOneWidget);
+    expect(queue.calls, isEmpty);
+  });
+
+  testWidgets('RT-T03: Retry on a lost connection', (tester) async {
+    queue.marker.set('entry2');
+    queue.entry.set(entryAt(2));
+    await signIn(tester, 'patient');
+    queue.entry.set(entryAt(2), isLive: false);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Connection lost.'), findsOneWidget);
+    await checkAccessible(tester);
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.text('Trying...'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.textContaining('Still no connection.'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(queue.reconnects, 2);
+    queue.entry.set(entryAt(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(OfflineNotice), findsNothing);
+  });
+
+  testWidgets('RT-T04: loading for too long offers to try again', (
+    tester,
+  ) async {
+    queue.marker.set(null, isLive: false);
+    await signIn(tester, 'patient', tab: 'Profile');
+    await tester.tap(find.text('Queue'));
+    await tester.pump();
+    expect(find.text('Loading the queue...'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.text('Try Again'), findsOneWidget);
+    queue.marker.set(null); // it still arrives by itself
+    await tester.pumpAndSettle();
+    expect(find.text('No active queue'), findsOneWidget);
+  });
+
+  testWidgets('RT-T05: an unread role can be tried again', (tester) async {
+    accounts.roleReadFails = true;
+    await signIn(tester, 'patient');
+    expect(find.text('Could not load the account'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    accounts.roleReadFails = false;
+    await tapVisible(tester, 'Try Again');
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('every button has the same corners', (tester) async {

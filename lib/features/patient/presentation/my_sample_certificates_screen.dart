@@ -26,23 +26,17 @@ class MySampleCertificatesScreen extends StatefulWidget {
 
 class _MySampleCertificatesScreenState
     extends State<MySampleCertificatesScreen> {
-  late final _certificates = widget.sampleMc.myCertificates(widget.uid);
-
   @override
   Widget build(BuildContext context) => TeleQueueScaffold(
     title: 'My Sample Certificates',
     children: [
       LiveBuilder<List<SampleMc>>(
         what: 'certificates',
-        stream: _certificates,
+        open: () => widget.sampleMc.myCertificates(widget.uid),
         isEmpty: (certificates) => certificates.isEmpty,
         builder: (context, live) => Column(
           children: [
-            if (!live.isLive)
-              const FeedbackBanner(
-                'Connection interrupted. Reconnecting...',
-                kind: FeedbackKind.warning,
-              ),
+            if (!live.isLive) const OfflineNotice(effect: ''),
             if (live.value.isEmpty)
               const PageIntro(
                 picture: IconBadge(Icons.description_outlined, size: 96),

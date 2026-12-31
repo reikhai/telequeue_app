@@ -86,7 +86,7 @@ export const issueSampleMc = onCall(async (request) => {
 
   return db.runTransaction(async (tx) => {
     const state = await tx.get(stateRef);
-    await requireRole(tx, uid, "DOCTOR");
+    const actorRole = await requireRole(tx, uid, "DOCTOR");
     const entry = await tx.get(entryRef(entryId));
     const consultation = await tx.get(consultationRef(entryId));
     const existing = await tx.get(certificateRef(entryId));
@@ -136,7 +136,7 @@ export const issueSampleMc = onCall(async (request) => {
     recordEvent(
       tx,
       state,
-      { actorId: uid, entryId, eventType: "SAMPLE_MC_ISSUE" },
+      { actorId: uid, actorRole, entryId, eventType: "SAMPLE_MC_ISSUE" },
       { certificateId: certificate.certificateId },
     );
     return { certificateId: certificate.certificateId, alreadyIssued: false };
@@ -150,7 +150,7 @@ export const getSampleMcDownload = onCall(async (request) => {
 
   return db.runTransaction(async (tx) => {
     const state = await tx.get(stateRef);
-    await requireRole(tx, uid, "PATIENT");
+    const actorRole = await requireRole(tx, uid, "PATIENT");
     const certificate = await tx.get(certificateRef(entryId));
     const file = await tx.get(fileRef(entryId));
     // The same answer for another patient's as for none, so nothing is revealed.
@@ -164,7 +164,7 @@ export const getSampleMcDownload = onCall(async (request) => {
     recordEvent(
       tx,
       state,
-      { actorId: uid, entryId, eventType: "SAMPLE_MC_DOWNLOAD" },
+      { actorId: uid, actorRole, entryId, eventType: "SAMPLE_MC_DOWNLOAD" },
       { certificateId },
     );
     return {

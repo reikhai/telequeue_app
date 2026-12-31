@@ -27,7 +27,6 @@ class SampleMcFormScreen extends StatefulWidget {
 
 class _SampleMcFormScreenState extends State<SampleMcFormScreen>
     with QueueActions {
-  late final _certificate = widget.sampleMc.certificateOf(widget.entry.id);
   static const _startLabel = 'Sample leave start';
   static const _endLabel = 'Sample leave end';
   final _form = GlobalKey<FormState>();
@@ -117,7 +116,7 @@ class _SampleMcFormScreenState extends State<SampleMcFormScreen>
       const SampleLabel(),
       LiveBuilder<SampleMc?>(
         what: 'certificate',
-        stream: _certificate,
+        open: () => widget.sampleMc.certificateOf(widget.entry.id),
         isEmpty: (certificate) => certificate == null,
         builder: (context, live) => switch (live.value) {
           final certificate? => _Issued(certificate, widget.entry),

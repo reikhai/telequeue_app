@@ -28,6 +28,9 @@ abstract final class AppColors {
   static const dangerSoft = Color(0xFFFCEAEC);
   static const onDangerSoft = Color(0xFF9E2A38);
 
+  static const neutralSoft = Color(0xFFECE9F2);
+  static const onNeutralSoft = Color(0xFF4F485F);
+
   static const videoBackground = Color(0xFF2A2140);
   static const videoControl = Color(0xFF4B4066);
   static const leaveCall = Color(0xFFD93A45);

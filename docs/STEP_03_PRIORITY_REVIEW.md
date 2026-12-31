@@ -11,6 +11,7 @@ Priority Review is a manual, simulated doctor decision. It does not clinically p
 - The doctor approves or rejects. Approval moves the patient behind earlier approvals and ahead of everyone else. Rejection changes nothing in the queue.
 - An active call is never interrupted.
 - Each change and its audit event are saved in the same transaction.
+- Since 30 December 2026, every audit event also has `actorRole`: `PATIENT`, `DOCTOR`, or `SYSTEM` for the automatic offline. An approval or rejection therefore names the reviewer and their role (NFR07). It is the role the server checked for that action, never one the app sent. Older events do not have it. Tests: AR-T01 and T02 (`functions/test/priority.test.mjs`).
 
 ## Differences from the guide's sample code
 

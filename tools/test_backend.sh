@@ -36,7 +36,7 @@ for file in functions/test/*.test.mjs; do
     node --test --test-reporter=tap "$file" > "$logs/$name.log" 2>&1 &
   else
     FUNCTIONS_PORT=$((port + 1)) firebase emulators:exec --config "$config" \
-      --only auth,firestore,functions --project "demo-telequeue-$name" \
+      --only auth,firestore,functions --project "demo-telequeue-$(echo "$name" | tr "[:upper:]" "[:lower:]")" \
       "node --test --test-reporter=tap $file" > "$logs/$name.log" 2>&1 &
   fi
   pids+=($!)

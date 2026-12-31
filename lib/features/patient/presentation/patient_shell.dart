@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/profile_tab.dart';
 import '../../../core/widgets/feedback_banner.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
+import '../../../core/widgets/top_banner.dart';
 import '../../../services/priority_service.dart';
 import '../../../services/queue_service.dart';
 import '../../../services/sample_mc_service.dart';
 import '../../../services/video_service.dart';
 import '../../consultation/presentation/video_call_screen.dart';
 import '../patient_feed.dart';
+import '../queue_change_text.dart';
 import 'call_banner.dart';
 import 'doctor_details_screen.dart';
 import 'doctor_listing_screen.dart';
@@ -51,16 +54,52 @@ class _PatientShellState extends State<PatientShell> {
   /// The call already announced, so leaving the video does not ring again.
   String? _announcedEntryId;
 
+  final _banner = TopBanner();
+
+  /// The entry being followed and its latest change already known.
+  String? _followedEntryId;
+  int _knownChange = 0;
+
   @override
   void initState() {
     super.initState();
     _feed.addListener(_announceCall);
+    _feed.addListener(_announceChange);
   }
 
   @override
   void dispose() {
+    _banner.hide();
     _feed.dispose();
     super.dispose();
+  }
+
+  /// Tells a waiting patient, on any page, that their place or wait changed.
+  void _announceChange() {
+    if (!_feed.isLive) return;
+    if (!_feed.isWaiting) return _banner.hide();
+    final change = _feed.entry!.lastChange;
+    final sequence = change?.eventSequence ?? 0;
+    // A change from before the app was opened is not news. My Queue shows it.
+    final isNews = _feed.entryId == _followedEntryId && sequence > _knownChange;
+    _followedEntryId = _feed.entryId;
+    _knownChange = sequence;
+    if (!isNews || change == null) return;
+    _banner.show(
+      context,
+      icon: change.placesMoved == 0
+          ? Icons.schedule
+          : change.isBetter
+          ? Icons.arrow_upward
+          : Icons.arrow_downward,
+      color: change.isBetter ? AppColors.success : AppColors.warning,
+      title: change.title,
+      message: change.message,
+      onTap: () {
+        Navigator.popUntil(context, (route) => route.isFirst);
+        _showQueue();
+      },
+    );
   }
 
   /// Shows an incoming call once, when the server confirms the doctor called.
@@ -176,7 +215,11 @@ class _PatientShellState extends State<PatientShell> {
                   onVideo: _openVideo,
                 )
               else
-                QueueLoading(failed: _feed.failed),
+                QueueLoading(
+                  failed: _feed.failed,
+                  note: ' If you are in the queue, you keep your place.',
+                  onRetry: _feed.retry,
+                ),
               // Outside the live content, so it is there even while loading.
               TextButton.icon(
                 onPressed: _openHelp,

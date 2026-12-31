@@ -12,8 +12,10 @@ import '../../../core/widgets/telequeue_card.dart';
 import '../../../services/priority_service.dart';
 import '../../../services/queue_service.dart';
 import '../patient_feed.dart';
+import '../queue_change_text.dart';
 import 'doctor_listing_screen.dart';
 import 'priority_status_card.dart';
+import 'queue_line.dart';
 import 'wait_countdown.dart';
 
 /// The patient's place in the chosen doctor's queue. The position and estimate are
@@ -116,7 +118,16 @@ class _MyQueueState extends State<MyQueue> with QueueActions {
 
   List<Widget> _waiting(QueueEntry entry, bool isLive) {
     final text = Theme.of(context).textTheme;
+    final isPaused = !widget.feed.isDoctorOnline;
+    final waitStyle = text.headlineMedium?.copyWith(
+      color: AppColors.primaryDark,
+    );
     return [
+      if (isPaused)
+        const FeedbackBanner(
+          'The doctor is offline. You keep your place.',
+          kind: FeedbackKind.away,
+        ),
       TeleQueueCard(
         child: Column(
           children: [
@@ -132,12 +143,8 @@ class _MyQueueState extends State<MyQueue> with QueueActions {
             ),
             Text('With $doctorName', style: text.bodySmall),
             const Divider(height: 32, color: AppColors.border),
-            const Text('Queue Position'),
-            Text(
-              '${entry.position}',
-              style: text.displayMedium?.copyWith(color: AppColors.primaryDark),
-            ),
-            const SizedBox(height: 16),
+            QueueLine(position: entry.position!, isDoctorOnline: !isPaused),
+            const Divider(height: 32, color: AppColors.border),
             Text(isLive ? 'Estimated Waiting Time' : 'Last Known Estimate'),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -145,28 +152,42 @@ class _MyQueueState extends State<MyQueue> with QueueActions {
                 // Balances the button, so the time stays centred.
                 const SizedBox(width: 48),
                 Flexible(
-                  child: WaitCountdown(
-                    entry: entry,
-                    isLive: isLive,
-                    textAlign: TextAlign.center,
-                    style: text.headlineMedium?.copyWith(
-                      color: AppColors.primaryDark,
-                    ),
-                  ),
+                  child: isPaused
+                      ? Text('Paused', style: waitStyle)
+                      : WaitCountdown(
+                          entry: entry,
+                          isLive: isLive,
+                          textAlign: TextAlign.center,
+                          style: waitStyle,
+                        ),
                 ),
                 const _EstimateInfo(),
               ],
             ),
             Text(
-              [
-                'May change',
-                if (entry.etaCalculatedAt case final time?)
-                  'Last updated '
-                      '${TimeOfDay.fromDateTime(time).format(context)}',
-              ].join(' · '),
+              isPaused
+                  ? 'Starts again when the doctor is online'
+                  : [
+                      'May change',
+                      if (entry.etaCalculatedAt case final time?)
+                        'Last updated '
+                            '${TimeOfDay.fromDateTime(time).format(context)}',
+                    ].join(' · '),
               textAlign: TextAlign.center,
               style: text.bodySmall,
             ),
+            if (entry.lastChange case final change? when !isPaused) ...[
+              const Divider(height: 24, color: AppColors.border),
+              Text(
+                change.summary,
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(
+                  color: change.isBetter
+                      ? AppColors.onSuccessSoft
+                      : AppColors.onWarningSoft,
+                ),
+              ),
+            ],
           ],
         ),
       ),

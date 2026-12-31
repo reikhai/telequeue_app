@@ -135,7 +135,7 @@ The supplied 6 tests are kept and pass. `S06-example.json` is kept as an example
 | Replay | 16 of 16 pass | `test_evidence/step06/replay_tests.txt` |
 | Accessibility | Automated checks pass | Contrast, labels and touch size on sign-in, patient queue, Emergency Help, doctor and video screens |
 | Usability | **Not done** | Needs people, and ethics approval where required |
-| Update speed (NFR03) | **Not measured** | No service level is claimed |
+| Update speed (NFR03) | Measured on 31 December 2026: median 66 ms, local only | `docs/UPDATE_LATENCY.md`. No service level is claimed |
 | Data handling | Synthetic data only | No symptoms, real people or survey data in the logs |
 
 Full run on 22 December 2026: server 58 of 58, app 31 of 31, replay 16 of 16, and the iOS simulator flows for Steps 02, 03, 04 and 05 all pass. Server, app and iOS tests ran against local emulators or stand-ins, not the live project

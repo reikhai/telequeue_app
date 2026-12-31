@@ -219,6 +219,6 @@ test('P02A-T04/T05 the public summary counts waiting patients and previews a new
   // Only totals: no patient, entry or model details.
   assert.deepEqual(
     Object.keys((await list('queueSummary'))[0]).sort(),
-    ['estimatedWaitForNewArrival', 'id', 'updatedAt', 'waitingCount'],
+    ['estimatedWaitForNewArrival', 'id', 'isOnline', 'updatedAt', 'waitingCount'],
   );
 });

@@ -6,7 +6,11 @@ const functionsRegion = 'asia-southeast1';
 
 /// What a patient may know about the whole queue before joining.
 class QueueSummary {
-  const QueueSummary({required this.waitingCount, this.estimatedWaitMinutes});
+  const QueueSummary({
+    required this.waitingCount,
+    this.estimatedWaitMinutes,
+    this.isOnline = true,
+  });
 
   /// Patients waiting, not counting the one in a call.
   final int waitingCount;
@@ -14,6 +18,31 @@ class QueueSummary {
   /// The server's estimate for someone who would join now, or null when it
   /// cannot give one. It is a preview and reserves nothing.
   final double? estimatedWaitMinutes;
+
+  /// Whether the doctor is online. Nobody can join while they are not.
+  final bool isOnline;
+}
+
+/// The latest notable change to a waiting patient's place or wait, and why.
+class QueueChange {
+  const QueueChange({
+    required this.reason,
+    required this.placesMoved,
+    required this.waitChangeMinutes,
+    required this.eventSequence,
+  });
+
+  /// One of the server's ChangeReason values (functions/src/index.ts).
+  final String reason;
+
+  /// Up is positive, back is negative.
+  final int placesMoved;
+
+  /// Longer is positive.
+  final double waitChangeMinutes;
+
+  /// Tells one change from the next.
+  final int eventSequence;
 }
 
 class QueueEntry {
@@ -31,6 +60,7 @@ class QueueEntry {
     this.talkMinutes,
     this.isApproved = false,
     this.priorityRequestId,
+    this.lastChange,
   });
 
   final String id;
@@ -63,16 +93,19 @@ class QueueEntry {
   /// The entry's one Priority Review request, if made.
   final String? priorityRequestId;
 
+  final QueueChange? lastChange;
+
   /// A synthetic label. Never show a name, email address or UID.
   String get label => 'P${'$arrivalSequence'.padLeft(3, '0')}';
 }
 
 /// The doctor's shared state. Patients cannot read it.
 class DoctorState {
-  const DoctorState({this.activeEntryId});
+  const DoctorState({this.activeEntryId, this.isOnline = true});
 
   /// ID of the entry in a call, or null.
   final String? activeEntryId;
+  final bool isOnline;
 }
 
 /// A value from Firestore. When [isLive] is false it is a saved copy that the
@@ -109,12 +142,28 @@ abstract interface class QueueService {
   /// Doctor: the latest completed calls, newest first.
   Stream<Live<List<QueueEntry>>> completedCalls();
 
+  /// Connects to the server again at once. Reads only; no action is repeated.
+  Future<void> reconnect();
+
   Future<void> joinQueue();
   Future<void> cancelQueue();
 
   /// Returns the called entry's ID.
   Future<String> callNext();
   Future<void> completeCall();
+
+  /// Doctor: tells the server the app is still open.
+  Future<void> reportDoctorPresent();
+
+  /// Patient: when the doctor's app last reported, or null if it never has.
+  Stream<Live<DateTime?>> doctorLastSeen();
+
+  /// Patient: asks the server whether the doctor is gone. The answer arrives
+  /// through [queueSummary].
+  Future<void> checkDoctorPresence();
+
+  /// Doctor: the simulated online or offline status.
+  Future<void> setOnline(bool isOnline);
 }
 
 class FirebaseQueueService implements QueueService {
@@ -142,6 +191,7 @@ class FirebaseQueueService implements QueueService {
                 waitingCount: data['waitingCount'] as int? ?? 0,
                 estimatedWaitMinutes:
                     (data['estimatedWaitForNewArrival'] as num?)?.toDouble(),
+                isOnline: data['isOnline'] as bool? ?? true,
               );
       });
 
@@ -149,7 +199,10 @@ class FirebaseQueueService implements QueueService {
   Stream<Live<DoctorState>> doctorState() =>
       watchDocument('systemState/mainDoctor', (doc) {
         final data = doc.data();
-        return DoctorState(activeEntryId: data?['activeEntryId'] as String?);
+        return DoctorState(
+          activeEntryId: data?['activeEntryId'] as String?,
+          isOnline: data?['isOnline'] as bool? ?? true,
+        );
       });
 
   @override
@@ -203,7 +256,22 @@ class FirebaseQueueService implements QueueService {
     talkMinutes: _talkMinutes(data),
     isApproved: data['priorityTier'] == 'APPROVED',
     priorityRequestId: data['priorityRequestId'] as String?,
+    lastChange: switch (data['lastChange']) {
+      final Map<String, dynamic> change => QueueChange(
+        reason: change['reason'] as String,
+        placesMoved: change['placesMoved'] as int,
+        waitChangeMinutes: (change['waitChangeMinutes'] as num).toDouble(),
+        eventSequence: change['eventSequence'] as int,
+      ),
+      _ => null,
+    },
   );
+
+  @override
+  Future<void> reconnect() async {
+    await _firestore.disableNetwork();
+    await _firestore.enableNetwork();
+  }
 
   @override
   Future<void> joinQueue() => callFunction('joinQueue');
@@ -217,6 +285,22 @@ class FirebaseQueueService implements QueueService {
 
   @override
   Future<void> completeCall() => callFunction('completeCall');
+
+  @override
+  Future<void> reportDoctorPresent() => callFunction('doctorHeartbeat');
+
+  @override
+  Stream<Live<DateTime?>> doctorLastSeen() => watchDocument(
+    'doctorPresence/mainDoctor',
+    (doc) => (doc.data()?['lastSeenAt'] as Timestamp?)?.toDate(),
+  );
+
+  @override
+  Future<void> checkDoctorPresence() => callFunction('checkDoctorPresence');
+
+  @override
+  Future<void> setOnline(bool isOnline) =>
+      callFunction('setDoctorOnline', {'isOnline': isOnline});
 }
 
 /// Follows one document, marking values the server has not confirmed.

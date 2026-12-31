@@ -22,11 +22,9 @@ class CompletedCalls extends StatefulWidget {
 }
 
 class _CompletedCallsState extends State<CompletedCalls> {
-  late final _calls = widget.queue.completedCalls();
-
   @override
   Widget build(BuildContext context) => LiveBuilder<List<QueueEntry>>(
-    stream: _calls,
+    open: widget.queue.completedCalls,
     isEmpty: (calls) => calls.isEmpty,
     builder: (context, live) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -63,7 +63,12 @@ class _DoctorReviewsState extends State<DoctorReviewsScreen> with QueueActions {
       title: 'Priority Review',
       children: widget.feed.isReady
           ? _reviews()
-          : [QueueLoading(failed: widget.feed.failed)],
+          : [
+              QueueLoading(
+                failed: widget.feed.failed,
+                onRetry: widget.feed.retry,
+              ),
+            ],
     ),
   );
 

@@ -7,16 +7,72 @@ import '../../services/queue_service.dart';
 /// The signed-in patient's own queue entry and the queue's totals, shared by
 /// every patient screen.
 class PatientFeed extends ChangeNotifier {
-  PatientFeed(this._queue, String uid) {
-    _markerChanges = _queue.myMarker(uid).listen(_onMarker, onError: _onError);
+  PatientFeed(this._queue, this._uid) {
+    _listen();
+  }
+
+  void _listen() {
+    _markerChanges = _queue.myMarker(_uid).listen(_onMarker, onError: _onError);
     _summaryChanges = _queue.queueSummary().listen((summary) {
       _summary = summary;
       notifyListeners();
     }, onError: _onError);
+    // Without these reports the status still works, so an error is not shown.
+    _seenChanges = _queue.doctorLastSeen().listen((seen) {
+      final isFirst = _lastSeen == null;
+      if (!seen.isLive || seen.value == null || seen.value == _lastSeen) return;
+      _lastSeen = seen.value;
+      _expectReport();
+      if (isFirst) _checkDoctor(); // it may be an old report
+    }, onError: (Object _) {});
   }
+
+  /// Reads everything again. An error ended the reading.
+  void retry() {
+    _stopListening();
+    _marker = null;
+    _entry = null;
+    failed = false;
+    _listen();
+    notifyListeners();
+  }
+
+  void _stopListening() {
+    _markerChanges.cancel();
+    _summaryChanges.cancel();
+    _seenChanges.cancel();
+    _entryChanges?.cancel();
+  }
+
+  /// Longer than the server's limit, so its answer is ready by then.
+  static const _reportLimit = Duration(seconds: 47);
+  static const _checkAgain = Duration(seconds: 15);
+  DateTime? _lastSeen;
+  Timer? _overdue;
+
+  /// Counts from when a report arrives, so this phone's clock can be wrong.
+  void _expectReport() {
+    _overdue?.cancel();
+    _overdue = Timer(_reportLimit, () {
+      _checkDoctor();
+      _overdue = Timer.periodic(_checkAgain, (_) => _checkDoctor());
+    });
+  }
+
+  Future<void> _checkDoctor() async {
+    if (!isDoctorOnline) return;
+    try {
+      await _queue.checkDoctorPresence();
+    } catch (_) {
+      // Tried again soon.
+    }
+  }
+
   final QueueService _queue;
-  late final StreamSubscription<Live<String?>> _markerChanges;
-  late final StreamSubscription<Live<QueueSummary?>> _summaryChanges;
+  final String _uid;
+  late StreamSubscription<Live<String?>> _markerChanges;
+  late StreamSubscription<Live<QueueSummary?>> _summaryChanges;
+  late StreamSubscription<Live<DateTime?>> _seenChanges;
   StreamSubscription<Live<QueueEntry?>>? _entryChanges;
   Live<String?>? _marker;
   Live<QueueEntry?>? _entry;
@@ -30,6 +86,8 @@ class PatientFeed extends ChangeNotifier {
 
   /// The queue's totals. Null until the server has sent some.
   QueueSummary? get summary => _summary?.value;
+
+  bool get isDoctorOnline => summary?.isOnline ?? true;
 
   /// Whether the server has confirmed [summary].
   bool get hasLiveSummary => _summary?.isLive ?? false;
@@ -73,9 +131,8 @@ class PatientFeed extends ChangeNotifier {
 
   @override
   void dispose() {
-    _markerChanges.cancel();
-    _summaryChanges.cancel();
-    _entryChanges?.cancel();
+    _stopListening();
+    _overdue?.cancel();
     super.dispose();
   }
 }

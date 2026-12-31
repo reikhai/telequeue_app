@@ -286,5 +286,30 @@ test('PR-X5 every event type gets a unique, gap-free sequence', async () => {
   );
   const approval = events.find((e) => e.eventType === 'PRIORITY_APPROVE');
   assert.equal(approval.actorId, doctor.uid);
+  assert.equal(approval.actorRole, 'DOCTOR');
   assert.ok(approval.serverTime);
+});
+
+test('AR-T01 the audit names who reviewed and in which role (NFR07)', async () => {
+  const [a, b] = await patients(2);
+  const doctor = await user('DOCTOR');
+  await joinInOrder([a, b]);
+  await review(doctor, await request(a), 'REJECTED');
+  await review(doctor, await request(b), 'APPROVED');
+  const events = (await list('auditEvents')).sort((x, y) => x.eventSequence - y.eventSequence);
+  assert.deepEqual(
+    events.map((e) => [e.eventType, e.actorId, e.actorRole]),
+    [
+      ['JOIN', a.uid, 'PATIENT'], ['JOIN', b.uid, 'PATIENT'],
+      ['PRIORITY_REQUEST', a.uid, 'PATIENT'], ['PRIORITY_REJECT', doctor.uid, 'DOCTOR'],
+      ['PRIORITY_REQUEST', b.uid, 'PATIENT'], ['PRIORITY_APPROVE', doctor.uid, 'DOCTOR'],
+    ],
+  );
+});
+
+test('AR-T02 a role sent by the app is ignored', async () => {
+  const [a] = await patients(1);
+  await call('joinQueue', a, { actorRole: 'DOCTOR', role: 'DOCTOR' });
+  const [event] = await list('auditEvents');
+  assert.equal(event.actorRole, 'PATIENT');
 });

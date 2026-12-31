@@ -41,7 +41,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await joinFromHome(tester);
     await waitFor(tester, countdownFrom(10));
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Queue position 2'), findsOneWidget);
     await callAs(c, 'joinQueue');
     await shot(tester, '2_patient_waiting');
 
@@ -49,7 +49,8 @@ void main() {
     await FirebaseFirestore.instance.disableNetwork();
     await waitFor(tester, find.byType(OfflineNotice));
     await shot(tester, '3_patient_offline');
-    await FirebaseFirestore.instance.enableNetwork();
+    // RT-T06: Retry really connects again. Nothing else does here.
+    await tester.tap(find.text('Retry'));
     for (
       var i = 0;
       i < 100 && find.byType(OfflineNotice).evaluate().isNotEmpty;
@@ -62,7 +63,7 @@ void main() {
     // A cancels on another phone: B moves up without doing anything.
     await callAs(a, 'cancelQueue');
     await waitFor(tester, find.text("You're next"));
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Queue position 1'), findsOneWidget);
     await shot(tester, '4_patient_moved_up');
 
     // The doctor sees B then C, and a new arrival appears by itself.

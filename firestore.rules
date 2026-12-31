@@ -26,6 +26,10 @@ service cloud.firestore {
     match /queueSummary/{docId} {
       allow get: if signedIn();
     }
+    // Only the time the doctor's app last reported in.
+    match /doctorPresence/{docId} {
+      allow get: if signedIn();
+    }
     match /systemState/{docId} {
       allow get: if isDoctor();
     }

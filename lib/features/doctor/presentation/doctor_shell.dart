@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/doctor_illustration.dart';
@@ -42,8 +44,39 @@ class _DoctorShellState extends State<DoctorShell> {
   late final _feed = DoctorFeed(widget.queue, widget.priority);
   int _tab = _homeTab;
 
+  /// Tells the server the app is open. A closed or suspended app goes quiet,
+  /// and the server then takes the doctor offline.
+  Timer? _reports;
+  late final _lifecycle = AppLifecycleListener(
+    onShow: _startReports,
+    onHide: () => _reports?.cancel(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // starts listening
+    _startReports();
+  }
+
+  void _startReports() {
+    _reports?.cancel();
+    _report();
+    _reports = Timer.periodic(const Duration(seconds: 15), (_) => _report());
+  }
+
+  Future<void> _report() async {
+    try {
+      await widget.queue.reportDoctorPresent();
+    } catch (_) {
+      // The next one follows soon.
+    }
+  }
+
   @override
   void dispose() {
+    _reports?.cancel();
+    _lifecycle.dispose();
     _feed.dispose();
     super.dispose();
   }
@@ -72,6 +105,7 @@ class _DoctorShellState extends State<DoctorShell> {
           selectedIcon: Icons.home,
           body: DoctorHome(
             feed: _feed,
+            queue: widget.queue,
             onQueue: () => _show(_queueTab),
             onReviews: () => _open(
               DoctorReviewsScreen(feed: _feed, priority: widget.priority),

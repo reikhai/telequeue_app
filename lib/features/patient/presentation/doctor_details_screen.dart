@@ -92,7 +92,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen>
           builder: (context, _) {
             final feed = widget.feed;
             if (!feed.isReady && !_joined) {
-              return QueueLoading(failed: feed.failed);
+              return QueueLoading(failed: feed.failed, onRetry: feed.retry);
             }
             final isJoining = busy || _joined;
             if (feed.entryId != null && !isJoining) {
@@ -105,10 +105,16 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!feed.hasLiveSummary) const OfflineNotice(),
-                WaitingStats(feed: feed),
+                if (feed.isDoctorOnline)
+                  WaitingStats(feed: feed)
+                else
+                  const FeedbackBanner(
+                    'The doctor is offline. $doctorOfflineMessage',
+                    kind: FeedbackKind.away,
+                  ),
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: isJoining ? null : _join,
+                  onPressed: isJoining || !feed.isDoctorOnline ? null : _join,
                   child: BusyLabel('Join Queue', busy: isJoining),
                 ),
                 const SizedBox(height: 12),

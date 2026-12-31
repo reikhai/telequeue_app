@@ -61,7 +61,9 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
   Widget build(BuildContext context) {
     final feed = widget.feed;
     if (!feed.isReady) {
-      return PageBody(children: [QueueLoading(failed: feed.failed)]);
+      return PageBody(
+        children: [QueueLoading(failed: feed.failed, onRetry: feed.retry)],
+      );
     }
     final canAct = feed.isLive && !busy;
     final activeEntryId = feed.activeEntryId;
@@ -69,11 +71,18 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
       footer: activeEntryId != null
           ? null
           : FilledButton(
-              onPressed: canAct && feed.waiting.isNotEmpty ? _callNext : null,
+              onPressed: canAct && feed.isOnline && feed.waiting.isNotEmpty
+                  ? _callNext
+                  : null,
               child: BusyLabel('Call Next', busy: busy),
             ),
       children: [
         if (!feed.isLive) const OfflineNotice(),
+        if (!feed.isOnline)
+          const FeedbackBanner(
+            'You are offline. Go online from Home to call patients.',
+            kind: FeedbackKind.away,
+          ),
         ...errorNotice,
         if (activeEntryId != null) _active(activeEntryId, canAct),
         Padding(
@@ -100,6 +109,7 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
           _QueueEntryTile(
             key: ValueKey(entry.id),
             entry: entry,
+            isPaused: !feed.isOnline,
             reviewStatus: feed.requestOf(entry)?.status,
           ),
       ],
@@ -173,9 +183,13 @@ class _QueueEntryTile extends StatelessWidget {
   const _QueueEntryTile({
     super.key,
     required this.entry,
+    required this.isPaused,
     required this.reviewStatus,
   });
   final QueueEntry entry;
+
+  /// While the doctor is offline, there is no estimate.
+  final bool isPaused;
   final String? reviewStatus;
 
   @override
@@ -191,8 +205,10 @@ class _QueueEntryTile extends StatelessWidget {
     // Large text needs the end of the row too.
     final isLarge = hasLargeText(context);
     final wait = Text(
-      '≈ ${wholeMinutes(entry.etaEmaMinutes)}',
-      semanticsLabel: 'Waits about ${wholeMinutes(entry.etaEmaMinutes)}',
+      isPaused ? 'Paused' : '≈ ${wholeMinutes(entry.etaEmaMinutes)}',
+      semanticsLabel: isPaused
+          ? 'Wait paused'
+          : 'Waits about ${wholeMinutes(entry.etaEmaMinutes)}',
       style: const TextStyle(
         fontWeight: FontWeight.w600,
         color: AppColors.primaryDark,

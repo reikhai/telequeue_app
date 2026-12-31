@@ -86,7 +86,7 @@ void main() {
     final response = await callAs(d, 'requestPriority');
     await waitFor(tester, find.text('Pending review'));
     expect(countdownFrom(22), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Queue position 3'), findsOneWidget);
     await shot(tester, 'e6_patient_pending');
     await callAs(doctor, 'reviewPriority', {
       'requestId': (response['result'] as Map)['requestId'] as String,
@@ -94,7 +94,7 @@ void main() {
     });
     await waitFor(tester, find.text('Approved'));
     await waitFor(tester, find.text("You're next"));
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Queue position 1'), findsOneWidget);
     await shot(tester, 'e7_patient_approved');
 
     await signOut(tester);

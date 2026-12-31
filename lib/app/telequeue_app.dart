@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/widgets/reconnect.dart';
 import '../services/account_service.dart';
 import '../services/priority_service.dart';
 import '../services/queue_service.dart';
@@ -28,6 +29,8 @@ class TeleQueueApp extends StatelessWidget {
     title: 'TeleQueue (Simulation)',
     debugShowCheckedModeBanner: false,
     theme: teleQueueTheme,
+    builder: (context, child) =>
+        Reconnect(reconnect: queue.reconnect, child: child!),
     home: AuthGate(
       accounts: accounts,
       queue: queue,

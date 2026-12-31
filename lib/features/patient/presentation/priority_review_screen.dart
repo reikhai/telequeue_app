@@ -27,14 +27,12 @@ class PriorityReviewScreen extends StatefulWidget {
 
 class _PriorityReviewScreenState extends State<PriorityReviewScreen>
     with QueueActions {
-  late final _entry = widget.queue.myEntry(widget.entryId);
-
   @override
   Widget build(BuildContext context) => TeleQueueScaffold(
     title: 'Priority Review',
     children: [
       LiveBuilder<QueueEntry?>(
-        stream: _entry,
+        open: () => widget.queue.myEntry(widget.entryId),
         isEmpty: (entry) => entry == null,
         builder: (context, live) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

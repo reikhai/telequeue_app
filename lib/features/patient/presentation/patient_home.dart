@@ -11,6 +11,7 @@ import '../../../core/widgets/telequeue_scaffold.dart';
 import '../../../services/queue_service.dart';
 import '../patient_feed.dart';
 import 'doctor_listing_screen.dart';
+import 'queue_line.dart';
 import 'wait_countdown.dart';
 
 class PatientHome extends StatelessWidget {
@@ -47,9 +48,18 @@ class PatientHome extends StatelessWidget {
           onTap: onDoctors,
         ),
         if (!feed.isReady)
-          QueueLoading(failed: feed.failed)
+          QueueLoading(
+            failed: feed.failed,
+            note: ' If you are in the queue, you keep your place.',
+            onRetry: feed.retry,
+          )
         else if (feed.isWaiting)
-          _QueueStatus(entry: entry!, isLive: feed.isLive, onTap: onQueue),
+          _QueueStatus(
+            entry: entry!,
+            isLive: feed.isLive,
+            isPaused: !feed.isDoctorOnline,
+            onTap: onQueue,
+          ),
         const SectionTitle('Services'),
         FeatureGrid(
           tiles: [
@@ -94,10 +104,12 @@ class _QueueStatus extends StatelessWidget {
   const _QueueStatus({
     required this.entry,
     required this.isLive,
+    required this.isPaused,
     required this.onTap,
   });
   final QueueEntry entry;
   final bool isLive;
+  final bool isPaused;
   final VoidCallback onTap;
 
   @override
@@ -131,7 +143,10 @@ class _QueueStatus extends StatelessWidget {
                         PulseDot(isLive: isLive),
                       ],
                     ),
-                    if (isLive)
+                    Text(patientsAhead(entry.position!)),
+                    if (isPaused)
+                      const Text('The doctor is offline')
+                    else if (isLive)
                       WaitCountdown(
                         entry: entry,
                         isLive: true,
