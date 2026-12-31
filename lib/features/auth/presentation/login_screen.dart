@@ -138,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// The name and picture on a purple background, up to the top of the screen.
+/// The name and picture on a blue background, up to the top of the screen.
 class _Header extends StatelessWidget {
   const _Header();
 

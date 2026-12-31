@@ -168,6 +168,14 @@ This replaces the minutes and seconds above.
 - The ring fills again with each new estimate. It is empty when the connection is lost, and gives way to plain text when the phone's text is enlarged.
 - "≈" is gone from every page. "Estimated" and "May change" say that the time is not exact, and screen readers hear "about 10 min".
 
+## Blue theme, 31 December 2026
+
+The owner chose medical blue from three options. It replaces the purple named elsewhere in this file.
+
+- Main blue `#1F5FD0`, dark blue `#17489F`, pale blue `#E6EEFC`. White on the main blue has a contrast of 5.8 to 1.
+- Backgrounds, borders, grey text, the video page, the drawn doctors, the app icon, both launch screens and the heading of the sample certificate PDF follow it.
+- Green, amber and red keep their meanings. Plain information notices moved from blue to blue-green, to stay apart from the theme.
+
 ## Less text, 31 December 2026
 
 This replaces the wording and the My Queue layout described elsewhere in this file.

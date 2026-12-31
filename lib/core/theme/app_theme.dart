@@ -21,7 +21,7 @@ const brandGradient = LinearGradient(
   colors: [AppColors.primary, AppColors.primaryDark],
 );
 
-/// Paints the purple gradient behind enabled primary buttons.
+/// Paints the blue gradient behind enabled primary buttons.
 Widget _gradientBackground(
   BuildContext context,
   Set<WidgetState> states,
@@ -122,7 +122,7 @@ final teleQueueTheme = ThemeData(
     style: IconButton.styleFrom(shape: _buttonShape),
   ),
   navigationBarTheme: NavigationBarThemeData(
-    // The chosen tab is purple, with no shape behind it.
+    // The chosen tab is blue, with no shape behind it.
     height: 60,
     indicatorColor: Colors.transparent,
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),

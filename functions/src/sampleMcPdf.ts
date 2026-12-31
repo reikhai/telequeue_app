@@ -12,10 +12,10 @@ export interface SampleMc {
 }
 
 const SAMPLE = "SAMPLE — NOT VALID FOR OFFICIAL USE";
-const PURPLE = rgb(0.34, 0.19, 0.69);
+const BLUE = rgb(0.09, 0.28, 0.62);
 const RED = rgb(0.78, 0.24, 0.3);
-const DARK = rgb(0.13, 0.09, 0.23);
-const GREY = rgb(0.42, 0.4, 0.49);
+const DARK = rgb(0.08, 0.13, 0.24);
+const GREY = rgb(0.36, 0.4, 0.5);
 const MARGIN = 56;
 
 /** Splits text into lines that fit, breaking a word only if it is too long. */
@@ -87,7 +87,7 @@ export async function renderSampleMc(mc: SampleMc): Promise<Uint8Array> {
     y,
     size: 24,
     font: bold,
-    color: PURPLE,
+    color: BLUE,
   });
   y -= 22;
   page.drawText("TeleQueue - simulated consultation, for academic use only", {

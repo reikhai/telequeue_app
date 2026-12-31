@@ -119,7 +119,7 @@ class _TeleQueueShellState extends State<TeleQueueShell> {
     final page = _page();
     // Always the same tree, so the tabs keep their state as this comes and goes.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // Home has no app bar to turn the time dark again after a purple page.
+      // Home has no app bar to turn the time dark again after a blue page.
       value: SystemUiOverlayStyle.dark,
       child: Column(
         children: [

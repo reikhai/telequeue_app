@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 
 /// What tells one drawn doctor from another. None is a real person.
 enum DoctorLook {
-  a(Color(0xFFF6C9A8), Color(0xFFE5AE8A), Color(0xFF2C2147), Color(0xFF55C2B5)),
+  a(Color(0xFFF6C9A8), Color(0xFFE5AE8A), Color(0xFF1F2742), Color(0xFF55C2B5)),
   b(
     Color(0xFFD9A07A),
     Color(0xFFC48860),
@@ -39,7 +39,7 @@ class DoctorIllustration extends StatelessWidget {
   final double width;
   final DoctorLook look;
 
-  /// The pale circle and crosses, for a purple background.
+  /// The pale circle and crosses, for a blue background.
   final bool hasBackdrop;
 
   @override
@@ -100,7 +100,7 @@ class _Doctor extends CustomPainter {
   final DoctorLook look;
   final bool hasBackdrop;
 
-  static const _coatShade = Color(0xFFE3DAF7);
+  static const _coatShade = Color(0xFFD9E4F6);
 
   /// Drawn on a 200 by 200 grid, with the feet of the coat on the bottom edge.
   @override

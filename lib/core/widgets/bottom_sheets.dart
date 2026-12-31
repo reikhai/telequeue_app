@@ -31,7 +31,7 @@ Future<T?> _showSheet<T>(
   ),
 );
 
-/// A button's words: purple, or the iPhone's red for giving something up. It
+/// A button's words: blue, or the iPhone's red for giving something up. It
 /// is the iPhone's darker red, because the usual one is too pale on the sheet.
 class _Label extends StatelessWidget {
   const _Label(this.text, {this.isDanger = false});

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// A white heart with a pulse line across it, for a purple background. The app
+/// A white heart with a pulse line across it, for a blue background. The app
 /// icon and the launch screen show the same one: see `tools/make_app_icon.py`.
 class TeleQueueLogo extends StatelessWidget {
   const TeleQueueLogo({super.key, required this.size});

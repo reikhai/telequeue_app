@@ -14,7 +14,7 @@ IOS = ROOT / 'ios/Runner/Assets.xcassets'
 ANDROID = ROOT / 'android/app/src/main/res'
 
 # AppColors.primary and primaryDark, the app's gradient.
-TOP, BOTTOM = (0x70, 0x44, 0xD5), (0x56, 0x31, 0xB0)
+TOP, BOTTOM = (0x1F, 0x5F, 0xD0), (0x17, 0x48, 0x9F)
 SMOOTH = 4  # drawn this many times larger, then reduced
 
 # On a 24 by 24 grid: where the heart starts, then its curves.
