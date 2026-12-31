@@ -481,18 +481,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(queue.calls, ['joinQueue']);
-    expect(find.text('You are in the queue'), findsNothing);
+    expect(find.text('Cancel Queue'), findsNothing);
     queue.entry.set(entryAt(2));
     queue.marker.set('entry2');
     await tester.pumpAndSettle();
-    expect(find.text('Queue position 2'), findsOneWidget);
-    expect(find.text('≈ 10:00'), findsOneWidget);
-    expect(
-      find.textContaining('May change · Last updated 10:30'),
-      findsOneWidget,
-    );
+    expect(find.text('Position 2'), findsOneWidget);
+    expect(find.text('10\nmin'), findsOneWidget);
+    await tester.tap(find.byTooltip('How this works'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Last updated 10:30'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     // My Queue opened by itself, for the chosen doctor.
-    expect(find.text('With Dr. A'), findsOneWidget);
+    expect(find.text('Dr. A'), findsOneWidget);
     expect(find.text('Join Queue'), findsNothing);
   });
 
@@ -505,7 +506,7 @@ void main() {
     expect(find.text('Coming Soon'), findsNWidgets(2));
     // One count and one estimate in total: none on a placeholder.
     expect(find.textContaining('waiting'), findsOneWidget);
-    expect(find.textContaining('≈'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d+ min$')), findsOneWidget);
     for (final button in tester.widgetList<TextButton>(
       find.byType(TextButton),
     )) {
@@ -533,7 +534,7 @@ void main() {
 
     await tapVisible(tester, 'Dr. A — Demo Doctor');
     expect(find.text('Doctor Details'), findsOneWidget);
-    expect(find.text('≈ 30 min'), findsOneWidget);
+    expect(find.text('30 min'), findsOneWidget);
     expect(
       find.textContaining('does not provide medical treatment'),
       findsOneWidget,
@@ -548,13 +549,13 @@ void main() {
     await tapVisible(tester, 'General Practitioner');
     PulseDot dot() => tester.widget(find.byType(PulseDot));
     expect(find.text('3'), findsOneWidget);
-    expect(find.text('≈ 30 min'), findsOneWidget);
+    expect(find.text('30 min'), findsOneWidget);
     expect(dot().isLive, isTrue);
     const four = QueueSummary(waitingCount: 4, estimatedWaitMinutes: 40);
     queue.summary.set(four);
     await tester.pumpAndSettle();
     expect(find.text('4'), findsOneWidget);
-    expect(find.text('≈ 40 min'), findsOneWidget);
+    expect(find.text('40 min'), findsOneWidget);
     queue.summary.set(four, isLive: false);
     await tester.pumpAndSettle();
     expect(find.byType(OfflineNotice), findsOneWidget);
@@ -576,7 +577,7 @@ void main() {
     await openDoctor(tester);
     expect(find.text('Join Queue'), findsNothing);
     await tapVisible(tester, 'Go to My Queue');
-    expect(find.text('You are in the queue'), findsOneWidget);
+    expect(find.text('Cancel Queue'), findsOneWidget);
     expect(queue.calls, isEmpty);
   });
 
@@ -749,8 +750,8 @@ void main() {
     expect(find.text('Submit Request'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Queue position 2'), findsOneWidget);
-    expect(find.text('≈ 10:00'), findsOneWidget);
+    expect(find.text('Position 2'), findsOneWidget);
+    expect(find.text('10\nmin'), findsOneWidget);
     expect(find.text('Pending review'), findsOneWidget);
     expect(find.text('Request Priority Review'), findsNothing);
   });
@@ -852,7 +853,7 @@ void main() {
     await tapVisible(tester, 'Emergency Help');
     expect(find.text('TeleQueue cannot help in an emergency.'), findsOneWidget);
     await tapVisible(tester, 'Back to Queue');
-    expect(find.text('Queue position 2'), findsOneWidget);
+    expect(find.text('Position 2'), findsOneWidget);
     expect(queue.calls, isEmpty);
     expect(priority.calls, isEmpty);
   });
@@ -870,11 +871,12 @@ void main() {
     queue.marker.set('entry3');
     queue.entry.set(entryAt(3));
     await signIn(tester, 'patient');
-    expect(find.text('≈ 20:00'), findsOneWidget);
-    expect(
-      find.textContaining('May change · Last updated 10:30'),
-      findsOneWidget,
-    );
+    expect(find.text('20\nmin'), findsOneWidget);
+    await tester.tap(find.byTooltip('How this works'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Last updated 10:30'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     // ETA-16
     queue.entry.set(entryAt(3), isLive: false);
     await tester.pumpAndSettle();
@@ -893,26 +895,41 @@ void main() {
             matching: find.byType(Text),
           ),
         )
-        .data!;
+        .spoken;
+    double ring() => tester
+        .widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        )
+        .value!;
     queue.marker.set('entry3');
     queue.entry.set(entryAt(3, estimatedAt: ago(90)));
     await signIn(tester, 'patient');
-    final first = shown();
-    expect(first, matches(r'^≈ 18:(30|[12]\d)$'));
+    // 18:30 left of 20 minutes: a part of a minute counts as a whole one.
+    expect(shown(), 'about 19 min');
+    expect(find.text('19\nmin'), findsOneWidget);
+    expect(find.textContaining('≈'), findsNothing);
+    final first = ring();
+    expect(first, closeTo(18.5 / 20, 0.01));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 1100)),
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(shown().compareTo(first), lessThan(0));
+    expect(ring(), lessThan(first));
 
     // The server's next estimate starts it again.
     queue.entry.set(entryAt(2));
     await tester.pumpAndSettle();
-    expect(shown(), '≈ 10:00');
-    // A saved estimate stands still.
+    expect(shown(), 'about 10 min');
+    expect(ring(), 1);
+    // The last minute never reads as zero.
+    queue.entry.set(entryAt(2, estimatedAt: ago(570)));
+    await tester.pumpAndSettle();
+    expect(shown(), 'about 1 min');
+    // A saved estimate stands still, with an empty ring.
     queue.entry.set(entryAt(2, estimatedAt: ago(90)), isLive: false);
     await tester.pumpAndSettle();
-    expect(shown(), '≈ 10 min');
+    expect(shown(), 'about 10 min');
+    expect(ring(), 0);
     // Time is up, but the doctor has not called.
     queue.entry.set(entryAt(2, estimatedAt: ago(3600)));
     await tester.pumpAndSettle();
@@ -923,7 +940,7 @@ void main() {
     // Over an hour.
     queue.entry.set(entryAt(8));
     await tester.pumpAndSettle();
-    expect(shown(), '≈ 1:10:00');
+    expect(shown(), 'about 70 min');
   });
 
   testWidgets('the doctor queue shows one estimate and no model values', (
@@ -931,7 +948,7 @@ void main() {
   ) async {
     queue.waiting.set([entryAt(1), entryAt(2)]);
     await signIn(tester, 'doctor');
-    expect(find.text('≈ 10 min'), findsOneWidget);
+    expect(find.text('10 min'), findsOneWidget);
     expect(find.textContaining('Prediction'), findsNothing);
     expect(find.textContaining('EMA'), findsNothing);
   });
@@ -946,9 +963,9 @@ void main() {
     queue.entry.set(entryAt(2));
     await tester.pumpAndSettle();
     expect(find.text('How it works'), findsNothing);
-    expect(find.text('Estimated wait ≈ 10:00'), findsOneWidget);
+    expect(find.text('10 min'), findsOneWidget);
     await tapVisible(tester, 'Position 2');
-    expect(find.text('You are in the queue'), findsOneWidget);
+    expect(find.text('Cancel Queue'), findsOneWidget);
   });
 
   Future<FakeSession> joinVideo(WidgetTester tester, String role) async {
@@ -1141,7 +1158,6 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse); // motion is reduced
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pump();
-    expect(tester.hasRunningAnimations, isTrue); // the waiting dot
     queue.entry.set(entryAt(1, state: 'IN_CALL'));
     await tester.pump(); // the update arrives
     await tester.pump(); // the page opens
@@ -1573,14 +1589,11 @@ void main() {
     queue.summary.set(const QueueSummary(waitingCount: 2, isOnline: false));
     await signIn(tester, 'patient');
     expect(find.text('Paused'), findsOneWidget);
-    expect(
-      find.text('The doctor is offline. You keep your place.'),
-      findsOneWidget,
-    );
+    expect(find.text('Doctor offline'), findsOneWidget);
     expect(isEnabled(tester, 'Cancel Queue'), isTrue);
     await checkAccessible(tester);
     await openTab(tester, 'Home');
-    expect(find.text('The doctor is offline'), findsOneWidget);
+    expect(find.text('Doctor offline'), findsOneWidget);
     queue.summary.set(const QueueSummary(waitingCount: 2));
     await openTab(tester, 'Queue');
     expect(find.text('Paused'), findsNothing);
@@ -1645,10 +1658,16 @@ void main() {
     queue.marker.set('entry9');
     queue.entry.set(entryAt(3, arrival: 9));
     await signIn(tester, 'patient', tab: 'Home');
-    expect(find.text('2 patients ahead of you'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('2 patients ahead of you')),
+      findsOneWidget,
+    );
     await openTab(tester, 'Queue');
-    expect(find.text('2 patients ahead of you'), findsOneWidget);
-    expect(find.text('Queue position 3'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('2 patients ahead of you')),
+      findsOneWidget,
+    );
+    expect(find.text('Position 3'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('3'), findsNothing); // that one is You
     expect(find.text('You'), findsOneWidget);
@@ -1656,10 +1675,16 @@ void main() {
 
     queue.entry.set(entryAt(2, arrival: 9));
     await tester.pumpAndSettle();
-    expect(find.text('1 patient ahead of you'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('1 patient ahead of you')),
+      findsOneWidget,
+    );
     queue.entry.set(entryAt(1, arrival: 9));
     await tester.pumpAndSettle();
-    expect(find.text('No one ahead of you'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('No one ahead of you')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('QA-T02: a long line ends in a count and fits a small phone', (
@@ -1676,7 +1701,10 @@ void main() {
     expect(find.text('more'), findsNothing);
     queue.entry.set(entryAt(30, arrival: 1));
     await tester.pumpAndSettle();
-    expect(find.text('29 patients ahead of you'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('29 patients ahead of you')),
+      findsOneWidget,
+    );
     expect(find.text('+27'), findsOneWidget);
     await checkAccessible(tester);
   });
@@ -1692,28 +1720,16 @@ void main() {
   test('QC-T06: every change in words', () {
     final overtaken = change(1, 'PRIORITY_APPROVED', -1, 10);
     expect(overtaken.title, 'You moved back 1 place');
-    expect(
-      overtaken.message,
-      'The doctor approved a Priority Review. '
-      'Your wait is about 10 min longer.',
-    );
-    expect(
-      overtaken.summary,
-      'Back 1 place, 10 min longer: the doctor approved a Priority Review',
-    );
+    expect(overtaken.summary, '+10 min · Another patient has priority');
     final called = change(2, 'PATIENT_CALLED', 1, 0.01);
     expect(called.title, 'You moved up 1 place');
-    expect(called.message, 'The doctor called the next patient.');
+    expect(called.summary, 'Next patient called');
     final own = change(3, 'OWN_PRIORITY_APPROVED', 2, -20);
     expect(own.title, 'You moved up 2 places');
     expect(change(4, 'OWN_PRIORITY_APPROVED', 0, 0).isBetter, isTrue);
     final length = change(5, 'CALL_LENGTH', 0, -8);
     expect(length.title, 'Your wait is shorter');
-    expect(
-      length.message,
-      'The last consultation was shorter than expected. '
-      'Your wait is about 8 min shorter.',
-    );
+    expect(length.summary, '−8 min · Last call was shorter');
   });
 
   testWidgets('QC-T07: a banner over any page, and a reason that stays', (
@@ -1745,7 +1761,7 @@ void main() {
     await tester.tap(find.text('You moved up 1 place')); // opens My Queue
     await tester.pumpAndSettle();
     expect(find.text('You moved up 1 place'), findsNothing);
-    expect(find.text('Queue position 3'), findsOneWidget);
+    expect(find.text('Position 3'), findsOneWidget);
     expect(find.text(next.summary), findsOneWidget);
     await checkAccessible(tester);
   });
@@ -1793,7 +1809,7 @@ void main() {
     queue.marker.error = null;
     await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
-    expect(find.text('Queue position 2'), findsOneWidget);
+    expect(find.text('Position 2'), findsOneWidget);
     expect(queue.calls, isEmpty); // nothing is done again, only read
   });
 
@@ -1823,13 +1839,13 @@ void main() {
     await signIn(tester, 'patient');
     queue.entry.set(entryAt(2), isLive: false);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Connection lost.'), findsOneWidget);
+    expect(find.text('May be out of date'), findsOneWidget);
     await checkAccessible(tester);
     await tester.tap(find.text('Retry'));
     await tester.pump();
     expect(find.text('Trying...'), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
-    expect(find.textContaining('Still no connection.'), findsOneWidget);
+    expect(find.text('Still no connection'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     expect(queue.reconnects, 2);
     queue.entry.set(entryAt(2));
@@ -1983,4 +1999,9 @@ void main() {
       await goBack(tester);
     });
   }
+}
+
+extension on Text {
+  /// What a screen reader says.
+  String get spoken => semanticsLabel ?? data!;
 }

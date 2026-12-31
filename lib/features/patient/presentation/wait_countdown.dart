@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/every_second.dart';
 import '../../../core/widgets/queue_actions.dart';
+import '../../../core/widgets/telequeue_card.dart';
 import '../../../services/queue_service.dart';
 
-/// The patient's estimate, counting down from when the server made it. Every
-/// new estimate starts it again. Reaching zero does not mean the doctor is
-/// ready, so words replace it then.
+/// The patient's estimate in whole minutes, counting down from when the server
+/// made it. Every new estimate starts it again. Reaching zero does not mean the
+/// doctor is ready, so words replace it then.
 class WaitCountdown extends StatelessWidget {
   const WaitCountdown({
     super.key,
     required this.entry,
     required this.isLive,
-    this.prefix = '',
+    this.hasRing = false,
     this.style,
     this.textAlign,
   });
@@ -21,8 +23,8 @@ class WaitCountdown extends StatelessWidget {
   /// A saved estimate stands still, because it may no longer be true.
   final bool isLive;
 
-  /// Goes before the time, but not before words.
-  final String prefix;
+  /// Draws the time inside a ring that empties as it passes.
+  final bool hasRing;
   final TextStyle? style;
   final TextAlign? textAlign;
 
@@ -30,7 +32,7 @@ class WaitCountdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final minutes = entry.etaEmaMinutes;
     if (minutes == null) return _text('Estimate unavailable');
-    if (!isLive) return _text('$prefix≈ ${wholeMinutes(minutes)}');
+    if (!isLive) return _time(context, minutes, 0);
     return EverySecond(
       builder: (context) {
         final left = _secondsLeft(minutes);
@@ -39,11 +41,7 @@ class WaitCountdown extends StatelessWidget {
             entry.position == 1 ? "You're next" : 'Longer than expected',
           );
         }
-        return _text(
-          '$prefix≈ ${_clock(left)}',
-          // A screen reader hears minutes, not a change every second.
-          spoken: '${prefix}about ${wholeMinutes(left / 60)}',
-        );
+        return _time(context, left / 60, left / 60 / minutes);
       },
     );
   }
@@ -58,21 +56,71 @@ class WaitCountdown extends StatelessWidget {
     return (total - passed).clamp(0, total < 0 ? 0 : total);
   }
 
-  static String _clock(int seconds) {
-    String two(int n) => '$n'.padLeft(2, '0');
-    final hours = seconds ~/ 3600, minutes = seconds ~/ 60 % 60;
-    return hours > 0
-        ? '$hours:${two(minutes)}:${two(seconds % 60)}'
-        : '$minutes:${two(seconds % 60)}';
+  /// [share] is how much of the wait is left, from 0 to 1.
+  Widget _time(BuildContext context, double minutes, double share) {
+    final time = wholeMinutes(minutes);
+    // Enlarged text would not fit inside the ring.
+    return hasRing && !hasLargeText(context)
+        ? _Ring(time: time, share: share)
+        : _text(time, spoken: 'Estimated wait about $time');
   }
 
-  Widget _text(String text, {String? spoken}) => Text(
-    text,
-    semanticsLabel: spoken,
-    textAlign: textAlign,
-    // Digits of one width, so the time does not shake.
-    style: (style ?? const TextStyle()).copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    ),
-  );
+  Widget _text(String text, {String? spoken}) =>
+      Text(text, semanticsLabel: spoken, textAlign: textAlign, style: style);
+}
+
+class _Ring extends StatelessWidget {
+  const _Ring({required this.time, required this.share});
+  final String time;
+  final double share;
+
+  @override
+  Widget build(BuildContext context) {
+    final [number, unit] = time.split(' ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SizedBox.square(
+        dimension: 96,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeSemantics(
+              child: CircularProgressIndicator(
+                value: share.clamp(0, 1).toDouble(),
+                strokeWidth: 7,
+                strokeCap: StrokeCap.round,
+                color: AppColors.primary,
+                backgroundColor: AppColors.primarySoft,
+              ),
+            ),
+            Center(
+              child: Text.rich(
+                TextSpan(
+                  text: number,
+                  children: [
+                    TextSpan(
+                      text: '\n$unit',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                semanticsLabel: 'about $time',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 28,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

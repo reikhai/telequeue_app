@@ -74,7 +74,7 @@ void main() {
     await callAs(patient, 'joinQueue');
     await tester.pumpWidget(app());
     await signIn(tester, 'Patient');
-    await waitFor(tester, find.text('Queue position ${others.length + 1}'));
+    await waitFor(tester, find.text('Position ${others.length + 1}'));
 
     // The position and the estimate arrive together, in one document.
     final position = <({int screen, int answer})>[];
@@ -83,7 +83,7 @@ void main() {
         await measure(
           tester,
           () => callAs(other, 'cancelQueue'),
-          () => isShown('Queue position ${others.length - i}'),
+          () => isShown('Position ${others.length - i}'),
         ),
       );
     }

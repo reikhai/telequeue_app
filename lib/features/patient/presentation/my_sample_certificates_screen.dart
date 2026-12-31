@@ -36,7 +36,7 @@ class _MySampleCertificatesScreenState
         isEmpty: (certificates) => certificates.isEmpty,
         builder: (context, live) => Column(
           children: [
-            if (!live.isLive) const OfflineNotice(effect: ''),
+            if (!live.isLive) const OfflineNotice(effect: 'Connection lost'),
             if (live.value.isEmpty)
               const PageIntro(
                 picture: IconBadge(Icons.description_outlined, size: 96),

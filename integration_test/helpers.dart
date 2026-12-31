@@ -198,7 +198,7 @@ Future<void> joinFromHome(WidgetTester tester) async {
   await tapText(tester, 'Dr. A — Demo Doctor');
   await tapText(tester, 'Join Queue');
   // Doctor Details shows an estimate too, so wait until it has closed.
-  await waitFor(tester, find.text('You are in the queue'));
+  await waitFor(tester, find.text('Cancel Queue'));
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -277,6 +277,6 @@ Widget app() => TeleQueueApp(
   sampleMc: FirebaseSampleMcService(),
 );
 
-/// The patient's countdown, up to a minute after it stood at [minutes].
-Finder countdownFrom(int minutes) =>
-    find.textContaining(RegExp('^≈ ($minutes:00|${minutes - 1}:[0-5][0-9])\$'));
+/// The patient's countdown in My Queue, up to a minute after it started at
+/// [minutes].
+Finder countdownFrom(int minutes) => find.text('$minutes\nmin');

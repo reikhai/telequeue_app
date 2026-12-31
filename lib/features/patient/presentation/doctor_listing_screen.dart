@@ -13,8 +13,7 @@ import '../../../core/widgets/telequeue_card.dart';
 /// The one simulated doctor. The project has a single queue.
 const doctorName = 'Dr. A';
 const doctorSpecialty = 'General Practitioner';
-const doctorOfflineMessage =
-    'Not taking new patients now. Please check again later.';
+const doctorOfflineMessage = 'Check again later.';
 
 /// Shown for a possible future version only. They have no data, no queue and
 /// no action (specification v1.2, section 13).

@@ -6,14 +6,12 @@ import '../../../core/widgets/bottom_sheets.dart';
 import '../../../core/widgets/doctor_illustration.dart';
 import '../../../core/widgets/feedback_banner.dart';
 import '../../../core/widgets/page_intro.dart';
-import '../../../core/widgets/pulse_dot.dart';
 import '../../../core/widgets/queue_actions.dart';
 import '../../../core/widgets/telequeue_card.dart';
 import '../../../services/priority_service.dart';
 import '../../../services/queue_service.dart';
 import '../patient_feed.dart';
 import '../queue_change_text.dart';
-import 'doctor_listing_screen.dart';
 import 'priority_status_card.dart';
 import 'queue_line.dart';
 import 'wait_countdown.dart';
@@ -124,60 +122,38 @@ class _MyQueueState extends State<MyQueue> with QueueActions {
     );
     return [
       if (isPaused)
-        const FeedbackBanner(
-          'The doctor is offline. You keep your place.',
-          kind: FeedbackKind.away,
-        ),
+        const FeedbackBanner('Doctor offline', kind: FeedbackKind.away),
       TeleQueueCard(
         child: Column(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                PulseDot(isLive: isLive),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text('You are in the queue', style: text.titleMedium),
-                ),
-              ],
-            ),
-            Text('With $doctorName', style: text.bodySmall),
-            const Divider(height: 32, color: AppColors.border),
             QueueLine(position: entry.position!, isDoctorOnline: !isPaused),
-            const Divider(height: 32, color: AppColors.border),
-            Text(isLive ? 'Estimated Waiting Time' : 'Last Known Estimate'),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Balances the button, so the time stays centred.
+                // Balances the button, so the words stay centred.
                 const SizedBox(width: 48),
                 Flexible(
-                  child: isPaused
-                      ? Text('Paused', style: waitStyle)
-                      : WaitCountdown(
-                          entry: entry,
-                          isLive: isLive,
-                          textAlign: TextAlign.center,
-                          style: waitStyle,
-                        ),
+                  child: Text(
+                    isLive ? 'Estimated wait' : 'Last known wait',
+                    textAlign: TextAlign.center,
+                    style: text.bodySmall,
+                  ),
                 ),
-                const _EstimateInfo(),
+                _EstimateInfo(updatedAt: entry.etaCalculatedAt),
               ],
             ),
-            Text(
-              isPaused
-                  ? 'Starts again when the doctor is online'
-                  : [
-                      'May change',
-                      if (entry.etaCalculatedAt case final time?)
-                        'Last updated '
-                            '${TimeOfDay.fromDateTime(time).format(context)}',
-                    ].join(' · '),
-              textAlign: TextAlign.center,
-              style: text.bodySmall,
-            ),
+            isPaused
+                ? Text('Paused', style: waitStyle)
+                : WaitCountdown(
+                    entry: entry,
+                    isLive: isLive,
+                    hasRing: true,
+                    textAlign: TextAlign.center,
+                    style: waitStyle,
+                  ),
             if (entry.lastChange case final change? when !isPaused) ...[
-              const Divider(height: 24, color: AppColors.border),
+              const SizedBox(height: 8),
               Text(
                 change.summary,
                 textAlign: TextAlign.center,
@@ -216,7 +192,8 @@ class _MyQueueState extends State<MyQueue> with QueueActions {
 
 /// Explains the order and the estimate when tapped.
 class _EstimateInfo extends StatelessWidget {
-  const _EstimateInfo();
+  const _EstimateInfo({required this.updatedAt});
+  final DateTime? updatedAt;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -225,12 +202,13 @@ class _EstimateInfo extends StatelessWidget {
     onPressed: () => showInfo(
       context,
       title: 'How this works',
-      message:
-          'Approved priority patients are seen first, then everyone else in '
-          'the order they joined.\n\n'
-          'The estimate (Adaptive EMA) follows how long recent simulated calls '
-          'took. It counts down, and starts again from a new estimate when the '
-          'queue changes.',
+      message: [
+        'Approved priority patients go first, then by joining time.',
+        'The estimate follows recent call lengths (Adaptive EMA) and may '
+            'change.',
+        if (updatedAt case final time?)
+          'Last updated ${TimeOfDay.fromDateTime(time).format(context)}',
+      ].join('\n\n'),
     ),
   );
 }

@@ -34,13 +34,17 @@ class QueueLine extends StatelessWidget {
     return Column(
       children: [
         Text(
-          patientsAhead(position),
+          'Position $position',
+          semanticsLabel: 'Position $position. ${patientsAhead(position)}',
           textAlign: TextAlign.center,
           style: text.titleLarge?.copyWith(color: AppColors.primaryDark),
         ),
-        Text('Queue position $position', style: text.bodySmall),
-        // The words above say it all, for a screen reader and for large text.
-        if (!hasLargeText(context))
+        // The row does not fit beside large text, so words replace it.
+        if (hasLargeText(context))
+          ExcludeSemantics(
+            child: Text(patientsAhead(position), textAlign: TextAlign.center),
+          )
+        else
           ExcludeSemantics(
             child: Padding(
               padding: const EdgeInsets.only(top: 16),

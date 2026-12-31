@@ -98,7 +98,6 @@ void main() {
 
   for (final (user, tab) in [
     ('patient', 'Home'),
-    ('patient', 'Queue'),
     ('doctor', 'Queue'),
   ]) {
     testWidgets('the live dot does not redraw the page: $user $tab', (
@@ -122,14 +121,15 @@ void main() {
 
   testWidgets('a hidden tab stops its animations and clocks', (tester) async {
     await signIn(tester, 'patient');
-    await openTab(tester, 'Queue');
+    await openTab(tester, 'Queue'); // the ring's clock
+    await openTab(tester, 'Home'); // the live dot
     expect(tester.binding.hasScheduledFrame, isTrue);
     await openTab(tester, 'Profile');
     for (var i = 0; i < 5; i++) {
       expect(tester.binding.hasScheduledFrame, isFalse);
       await tester.pump(const Duration(seconds: 1));
     }
-    await openTab(tester, 'Queue');
+    await openTab(tester, 'Home');
     expect(tester.binding.hasScheduledFrame, isTrue);
   });
 

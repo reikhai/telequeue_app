@@ -93,12 +93,10 @@ class _PriorityStatusCardState extends State<PriorityStatusCard> {
                 title,
                 const SizedBox(height: 8),
                 Text(switch (status) {
-                  'PENDING' =>
-                    'Your place stays the same until the doctor decides.',
-                  'APPROVED' =>
-                    'You are now ahead of patients without approval.',
-                  'REJECTED' => 'You keep your normal place in the queue.',
-                  _ => 'Your position is not affected.',
+                  'PENDING' => 'Your place has not changed.',
+                  'APPROVED' => 'You moved ahead.',
+                  'REJECTED' => 'You keep your place.',
+                  _ => 'Your place has not changed.',
                 }),
               ],
             ),

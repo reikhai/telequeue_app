@@ -80,7 +80,7 @@ class _DoctorQueueState extends State<DoctorQueue> with QueueActions {
         if (!feed.isLive) const OfflineNotice(),
         if (!feed.isOnline)
           const FeedbackBanner(
-            'You are offline. Go online from Home to call patients.',
+            'Offline. Go online from Home.',
             kind: FeedbackKind.away,
           ),
         ...errorNotice,
@@ -205,7 +205,7 @@ class _QueueEntryTile extends StatelessWidget {
     // Large text needs the end of the row too.
     final isLarge = hasLargeText(context);
     final wait = Text(
-      isPaused ? 'Paused' : '≈ ${wholeMinutes(entry.etaEmaMinutes)}',
+      isPaused ? 'Paused' : wholeMinutes(entry.etaEmaMinutes),
       semanticsLabel: isPaused
           ? 'Wait paused'
           : 'Waits about ${wholeMinutes(entry.etaEmaMinutes)}',

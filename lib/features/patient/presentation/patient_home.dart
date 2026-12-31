@@ -36,7 +36,6 @@ class PatientHome extends StatelessWidget {
       children: [
         Greeting(
           title: 'Hello, Patient',
-          subtitle: 'How can we help you today?',
           trailing: feed.isReady && !feed.isLive
               ? const StatusChip.connection(isLive: false)
               : null,
@@ -136,6 +135,9 @@ class _QueueStatus extends StatelessWidget {
                         Flexible(
                           child: Text(
                             'Position ${entry.position}',
+                            semanticsLabel:
+                                'Position ${entry.position}. '
+                                '${patientsAhead(entry.position!)}',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
@@ -143,15 +145,10 @@ class _QueueStatus extends StatelessWidget {
                         PulseDot(isLive: isLive),
                       ],
                     ),
-                    Text(patientsAhead(entry.position!)),
                     if (isPaused)
-                      const Text('The doctor is offline')
+                      const Text('Doctor offline')
                     else if (isLive)
-                      WaitCountdown(
-                        entry: entry,
-                        isLive: true,
-                        prefix: 'Estimated wait ',
-                      )
+                      WaitCountdown(entry: entry, isLive: true)
                     else
                       const Text('May be out of date'),
                   ],

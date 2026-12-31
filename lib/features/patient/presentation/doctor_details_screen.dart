@@ -109,7 +109,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen>
                   WaitingStats(feed: feed)
                 else
                   const FeedbackBanner(
-                    'The doctor is offline. $doctorOfflineMessage',
+                    'Doctor offline. $doctorOfflineMessage',
                     kind: FeedbackKind.away,
                   ),
                 const SizedBox(height: 24),
@@ -119,8 +119,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'The estimate may change. This test queue does not provide '
-                  'medical treatment.',
+                  'This test queue does not provide medical treatment.',
                   textAlign: TextAlign.center,
                   style: text.bodySmall,
                 ),

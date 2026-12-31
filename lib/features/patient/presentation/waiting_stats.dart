@@ -23,9 +23,7 @@ class WaitingStats extends StatelessWidget {
     final wait = _Stat(
       label: 'Estimated wait',
       // An unconfirmed estimate is never shown as current.
-      value: !isLive || minutes == null
-          ? 'Unavailable'
-          : '≈ ${wholeMinutes(minutes)}',
+      value: !isLive || minutes == null ? 'Unavailable' : wholeMinutes(minutes),
     );
     // One above the other when the text is enlarged.
     return hasLargeText(context)

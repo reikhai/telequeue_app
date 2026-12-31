@@ -46,9 +46,8 @@ class _DoctorHomeState extends State<DoctorHome> with QueueActions {
       context,
       title: goOnline ? 'Go online?' : 'Go offline?',
       message: goOnline
-          ? 'Patients can join, and you can call the next one.'
-          : 'Waiting patients keep their place. No one new can join, and you '
-                'cannot call until you are back online.',
+          ? 'Patients can join your queue.'
+          : 'Waiting patients keep their place. No one new can join.',
       confirmLabel: goOnline ? 'Go Online' : 'Go Offline',
       cancelLabel: goOnline ? 'Stay Offline' : 'Stay Online',
       isDanger: !goOnline,
@@ -84,11 +83,7 @@ class _DoctorHomeState extends State<DoctorHome> with QueueActions {
   @override
   Widget build(BuildContext context) => PageBody(
     children: [
-      Greeting(
-        title: 'Hello, Test Doctor',
-        subtitle: 'Your simulated clinic',
-        trailing: _status,
-      ),
+      Greeting(title: 'Hello, Test Doctor', trailing: _status),
       ...errorNotice,
       if (!feed.isReady)
         QueueLoading(failed: feed.failed, onRetry: feed.retry)

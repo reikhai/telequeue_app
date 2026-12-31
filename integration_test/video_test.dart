@@ -136,7 +136,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await signOut(tester);
     await signIn(tester, 'Patient C');
-    await waitFor(tester, find.text('You are in the queue'));
+    await waitFor(tester, find.text('Cancel Queue'));
     expect(find.text('Join Simulated Video'), findsNothing);
     final entryC =
         ((await callAs(doctor, 'callNext'))['result'] as Map)['entryId']

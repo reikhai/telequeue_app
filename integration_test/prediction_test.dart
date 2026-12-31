@@ -45,7 +45,7 @@ void main() {
     // ETA-01: idle doctor, both methods agree.
     await signIn(tester, 'Simulated Doctor');
     await openTab(tester, 'Queue');
-    await waitFor(tester, find.text('≈ 20 min'));
+    await waitFor(tester, find.text('20 min'));
     expect(await lastEstimates(), (20, 20));
     expect((await model())['emaMeanMin'], closeTo(10, 0.05));
     await shot(tester, 'e1_doctor_idle');
@@ -55,14 +55,14 @@ void main() {
     // A few seconds over, in case the device's clock runs ahead.
     await backdateCall(const Duration(minutes: 4, seconds: 5));
     await callAs(d, 'joinQueue');
-    await waitFor(tester, find.text('≈ 6 min'));
+    await waitFor(tester, find.text('6 min'));
     await shot(tester, 'e2_doctor_active_call');
 
     // ETA-03: a call of just under 20 minutes moves the EMA to about 11.
     await backdateCall(const Duration(minutes: 19, seconds: 50));
     await completeConsultation(tester);
     await tapText(tester, 'Return to Queue');
-    await waitFor(tester, find.text('≈ 22 min'));
+    await waitFor(tester, find.text('22 min'));
     expect(await lastEstimates(), (22, 20));
     expect((await model())['emaMeanMin'], closeTo(11, 0.05));
     expect((await model())['completedCallCount'], 1);
@@ -73,7 +73,6 @@ void main() {
     await signIn(tester, 'Patient D');
     await waitFor(tester, countdownFrom(22));
     expect(countdownFrom(20), findsNothing);
-    expect(find.textContaining('Last updated'), findsOneWidget);
     await shot(tester, 'e4_patient_estimate');
 
     // ETA-16: a saved copy is never shown as current.
@@ -86,7 +85,7 @@ void main() {
     final response = await callAs(d, 'requestPriority');
     await waitFor(tester, find.text('Pending review'));
     expect(countdownFrom(22), findsOneWidget);
-    expect(find.text('Queue position 3'), findsOneWidget);
+    expect(find.text('Position 3'), findsOneWidget);
     await shot(tester, 'e6_patient_pending');
     await callAs(doctor, 'reviewPriority', {
       'requestId': (response['result'] as Map)['requestId'] as String,
@@ -94,7 +93,7 @@ void main() {
     });
     await waitFor(tester, find.text('Approved'));
     await waitFor(tester, find.text("You're next"));
-    expect(find.text('Queue position 1'), findsOneWidget);
+    expect(find.text('Position 1'), findsOneWidget);
     await shot(tester, 'e7_patient_approved');
 
     await signOut(tester);

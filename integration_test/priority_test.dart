@@ -46,7 +46,7 @@ void main() {
     await tapText(tester, 'Submit Request');
     await waitFor(tester, find.text('Pending review'));
     await goBack();
-    expect(find.text('Queue position 2'), findsOneWidget);
+    expect(find.text('Position 2'), findsOneWidget);
     expect(countdownFrom(10), findsOneWidget);
     await shot(tester, 'p2_pending_order_unchanged');
 
@@ -56,7 +56,7 @@ void main() {
     await shot(tester, 'p3_emergency_help');
     await tapText(tester, 'Back to Queue');
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Queue position 2'), findsOneWidget);
+    expect(find.text('Position 2'), findsOneWidget);
 
     // PR-T03: the doctor approves B, who moves ahead of A.
     await switchTo('Simulated Doctor');
@@ -77,7 +77,7 @@ void main() {
 
     await switchTo('Patient B');
     await waitFor(tester, find.text('Approved'));
-    expect(find.text('Queue position 1'), findsOneWidget);
+    expect(find.text('Position 1'), findsOneWidget);
     expect(find.text("You're next"), findsOneWidget);
     await shot(tester, 'p6_patient_approved');
 
@@ -112,7 +112,7 @@ void main() {
 
     await switchTo('Patient C');
     await waitFor(tester, find.text('Rejected'));
-    expect(find.text('Queue position 3'), findsOneWidget);
+    expect(find.text('Position 3'), findsOneWidget);
     await shot(tester, 'p9_patient_rejected');
     await signOut(tester);
   });

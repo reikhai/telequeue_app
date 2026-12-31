@@ -22,26 +22,16 @@ extension QueueChangeText on QueueChange {
       : 'Your wait is $_direction';
 
   String get _reason => switch (reason) {
-    'PATIENT_LEFT' => 'a patient ahead of you left the queue',
-    'PATIENT_CALLED' => 'the doctor called the next patient',
-    'PRIORITY_APPROVED' => 'the doctor approved a Priority Review',
-    'OWN_PRIORITY_APPROVED' => 'your Priority Review was approved',
-    'CALL_LENGTH' => 'the last consultation was $_direction than expected',
-    _ => 'the queue changed',
+    'PATIENT_LEFT' => 'A patient left',
+    'PATIENT_CALLED' => 'Next patient called',
+    'PRIORITY_APPROVED' => 'Another patient has priority',
+    'OWN_PRIORITY_APPROVED' => 'Priority Review approved',
+    'CALL_LENGTH' => 'Last call was $_direction',
+    _ => 'The queue changed',
   };
 
-  String get message =>
-      '${_reason[0].toUpperCase()}${_reason.substring(1)}.'
-      '${_minutes == 0 ? '' : ' Your wait is about $_minutes min $_direction.'}';
-
-  /// One line that stays in My Queue.
-  String get summary {
-    final effect = [
-      if (placesMoved != 0) '${placesMoved > 0 ? 'Up' : 'Back'} $_places',
-      if (_minutes != 0) '$_minutes min $_direction',
-    ].join(', ');
-    return effect.isEmpty
-        ? '${_reason[0].toUpperCase()}${_reason.substring(1)}'
-        : '$effect: $_reason';
-  }
+  /// One line for the banner, which stays in My Queue.
+  String get summary => _minutes == 0
+      ? _reason
+      : '${waitChangeMinutes > 0 ? '+' : '−'}$_minutes min · $_reason';
 }

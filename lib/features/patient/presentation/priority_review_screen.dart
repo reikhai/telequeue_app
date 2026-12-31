@@ -49,9 +49,7 @@ class _PriorityReviewScreenState extends State<PriorityReviewScreen>
   List<Widget> _content(QueueEntry? entry, bool isLive) {
     if (entry?.state != 'WAITING') {
       return const [
-        TeleQueueCard(
-          child: Text('Priority Review is only available while you wait.'),
-        ),
+        TeleQueueCard(child: Text('Only available while you wait.')),
       ];
     }
     final requestId = entry!.priorityRequestId;
@@ -66,9 +64,7 @@ class _PriorityReviewScreenState extends State<PriorityReviewScreen>
         const PageIntro(
           picture: IconBadge(Icons.assignment_turned_in_outlined, size: 120),
           title: 'Request Priority Review',
-          detail:
-              'Ask the doctor to see you earlier. Your place changes only if '
-              'they approve. You can ask once, and it is not for emergencies.',
+          detail: 'The doctor decides. You can ask once. It is not for emergencies.',
         ),
         FilledButton(
           onPressed: busy || !isLive

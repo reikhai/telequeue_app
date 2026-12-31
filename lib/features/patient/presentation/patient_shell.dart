@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/profile_tab.dart';
 import '../../../core/widgets/feedback_banner.dart';
-import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/telequeue_scaffold.dart';
 import '../../../core/widgets/top_banner.dart';
 import '../../../services/priority_service.dart';
@@ -94,7 +93,7 @@ class _PatientShellState extends State<PatientShell> {
           : Icons.arrow_downward,
       color: change.isBetter ? AppColors.success : AppColors.warning,
       title: change.title,
-      message: change.message,
+      message: change.summary,
       onTap: () {
         Navigator.popUntil(context, (route) => route.isFirst);
         _showQueue();
@@ -181,9 +180,6 @@ class _PatientShellState extends State<PatientShell> {
       onSelected: _show,
       banner: _feed.isInCall
           ? CallBanner(onJoin: _feed.isLive ? _openVideo : null)
-          : null,
-      trailing: _feed.isReady && !_feed.isLive
-          ? const StatusChip.connection(isLive: false)
           : null,
       tabs: [
         ShellTab(

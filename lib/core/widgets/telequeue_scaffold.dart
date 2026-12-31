@@ -184,34 +184,17 @@ class _TeleQueueShellState extends State<TeleQueueShell> {
 
 /// The top of a home tab.
 class Greeting extends StatelessWidget {
-  const Greeting({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-  });
+  const Greeting({super.key, required this.title, this.trailing});
   final String title;
-  final String subtitle;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 20),
     child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
+          child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
         ),
         if (trailing != null) ...[const SizedBox(width: 12), trailing!],
       ],

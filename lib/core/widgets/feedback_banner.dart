@@ -78,12 +78,10 @@ class FeedbackBanner extends StatelessWidget {
 
 /// Says that what is shown may be old. It goes away by itself once connected.
 class OfflineNotice extends StatefulWidget {
-  const OfflineNotice({
-    super.key,
-    this.effect = ' Positions and waiting times may be out of date.',
-  });
+  const OfflineNotice({super.key, this.effect = 'May be out of date'});
 
-  /// What the lost connection means for this page.
+  /// What the lost connection means for this page. The icon and the button
+  /// say the rest.
   final String effect;
 
   @override
@@ -93,8 +91,7 @@ class OfflineNotice extends StatefulWidget {
 class _OfflineNoticeState extends State<OfflineNotice> with Retrying {
   @override
   Widget build(BuildContext context) => FeedbackBanner(
-    '${hasRetried ? 'Still no connection.' : 'Connection lost.'}'
-    '${widget.effect}',
+    hasRetried ? 'Still no connection' : widget.effect,
     kind: FeedbackKind.warning,
     action: TextButton(
       style: TextButton.styleFrom(

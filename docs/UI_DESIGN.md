@@ -160,6 +160,25 @@ This is the only backend addition. The functions' names and inputs, the queue or
 | Separate P03 Join Queue screen | Joined from Doctor Details | It would repeat the same doctor and button |
 | "—" for count and estimate on placeholders | Left out | Coming Soon already says it, with less on the screen |
 
+### Whole minutes only, 31 December 2026
+
+This replaces the minutes and seconds above.
+
+- Seconds looked more exact than an estimate is. My Queue now shows whole minutes inside a ring that empties as the time passes. Part of a minute counts as a whole one, so it never reads "0 min".
+- The ring fills again with each new estimate. It is empty when the connection is lost, and gives way to plain text when the phone's text is enlarged.
+- "≈" is gone from every page. "Estimated" and "May change" say that the time is not exact, and screen readers hear "about 10 min".
+
+## Less text, 31 December 2026
+
+This replaces the wording and the My Queue layout described elsewhere in this file.
+
+- My Queue shows the position, the row of people and the ring. The order rule, "may change" and "Last updated" are behind the info button.
+- A change is one short line, in the banner and in My Queue: "+10 min · Another patient has priority".
+- Notices are short: "Doctor offline", "May be out of date" with Retry.
+- Home shows the position and the minutes. Greetings and helper sentences that repeated the page are gone.
+- Kept in full: the prototype and emergency notices, the fictional-text rule for sample certificates, and the questions before leaving the queue or ending a call.
+- Screen readers still hear how many patients are ahead. Enlarged text shows it in words, because the row of people does not fit.
+
 ## Test results, 22 December 2026
 
 - App: 40 of 40 pass, including the disabled placeholders, equal button corners, contrast, labels, touch size, a small phone with double-size text, and landscape.

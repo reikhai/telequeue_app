@@ -21,7 +21,7 @@ void main() {
     }
     await tester.pumpWidget(app());
     await signIn(tester, 'Patient C', tab: 'Home');
-    await waitFor(tester, find.text('2 patients ahead of you'));
+    await waitFor(tester, find.text('Position 3'));
 
     // On Home: B leaves on another phone.
     await callAs(b, 'cancelQueue');
@@ -40,12 +40,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('You moved back 1 place'), findsNothing);
-    await waitFor(
-      tester,
-      find.text(
-        'Back 1 place, 10 min longer: the doctor approved a Priority Review',
-      ),
-    );
+    await waitFor(tester, find.text('+10 min · Another patient has priority'));
     await shot(tester, 'qc3_reason_stays');
     await signOut(tester);
   });

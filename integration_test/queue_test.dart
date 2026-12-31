@@ -32,7 +32,7 @@ void main() {
     // P02A: the list shows the real queue, and only one doctor works.
     await openTab(tester, 'Home');
     await tapText(tester, 'General Practitioner');
-    await waitFor(tester, find.text('≈ 10 min'));
+    await waitFor(tester, find.text('10 min'));
     await tester.tap(find.text('Dr. B'), warnIfMissed: false);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Choose a doctor'), findsOneWidget);
@@ -41,7 +41,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await joinFromHome(tester);
     await waitFor(tester, countdownFrom(10));
-    expect(find.text('Queue position 2'), findsOneWidget);
+    expect(find.text('Position 2'), findsOneWidget);
     await callAs(c, 'joinQueue');
     await shot(tester, '2_patient_waiting');
 
@@ -63,7 +63,7 @@ void main() {
     // A cancels on another phone: B moves up without doing anything.
     await callAs(a, 'cancelQueue');
     await waitFor(tester, find.text("You're next"));
-    expect(find.text('Queue position 1'), findsOneWidget);
+    expect(find.text('Position 1'), findsOneWidget);
     await shot(tester, '4_patient_moved_up');
 
     // The doctor sees B then C, and a new arrival appears by itself.
