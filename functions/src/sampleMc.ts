@@ -11,7 +11,6 @@ import {
   stateRef,
   TRANSACTION,
 } from "./common";
-import { renderSampleMc } from "./sampleMcPdf";
 
 // Both use the queue entry's ID, so a consultation has one certificate at most.
 const certificateRef = (entryId: string) =>
@@ -83,6 +82,9 @@ export const issueSampleMc = onCall(async (request) => {
       "The start date must not be after the end date.",
     );
   }
+  // Loaded only here, so the other functions start faster without it. Before
+  // the transaction, so the queue does not wait for it.
+  const { renderSampleMc } = await import("./sampleMcPdf.js");
 
   return db.runTransaction(async (tx) => {
     const state = await tx.get(stateRef);

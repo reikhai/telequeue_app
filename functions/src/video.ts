@@ -7,11 +7,6 @@ import {
   HttpsError,
   onCall,
 } from "firebase-functions/v2/https";
-import {
-  AccessToken,
-  ParticipantInfo_State,
-  RoomServiceClient,
-} from "livekit-server-sdk";
 
 import {
   consultationRef,
@@ -30,17 +25,22 @@ const secrets = [livekitKey, livekitSecret, livekitUrl];
 
 export const roomNameFor = (entryId: string) => `telequeue-${entryId}`;
 
-const rooms = () =>
-  new RoomServiceClient(
+// Loaded only when used, so the queue functions start faster without it.
+const livekit = () => import("livekit-server-sdk");
+
+async function rooms() {
+  const { RoomServiceClient } = await livekit();
+  return new RoomServiceClient(
     // The management API uses https:// where clients use wss://.
     livekitUrl.value().replace(/^ws/, "http"),
     livekitKey.value(),
     livekitSecret.value(),
   );
+}
 
 async function deleteRoom(roomName: string): Promise<void> {
   try {
-    await rooms().deleteRoom(roomName);
+    await (await rooms()).deleteRoom(roomName);
   } catch (error) {
     // Already gone, for example because nobody joined.
     if ((error as { code?: string }).code !== "not_found") throw error;
@@ -103,7 +103,7 @@ export const getVideoToken = onCall({ secrets }, async (request) => {
   // Creating the room here lets the LiveKit server refuse unknown rooms, so an
   // old token cannot reopen a room after its call ends.
   try {
-    await rooms().createRoom({ name: roomName, maxParticipants: 2 });
+    await (await rooms()).createRoom({ name: roomName, maxParticipants: 2 });
   } catch (error) {
     logger.error("Could not create the video room", (error as Error).message);
     throw new HttpsError("unavailable", "Video is not available right now.");
@@ -116,6 +116,7 @@ export const getVideoToken = onCall({ secrets }, async (request) => {
     throw error;
   }
 
+  const { AccessToken } = await livekit();
   const access = new AccessToken(livekitKey.value(), livekitSecret.value(), {
     identity: uid,
     name: role === "DOCTOR" ? "Simulated Doctor" : "Simulated Patient",
@@ -146,7 +147,8 @@ export const markConnected = onCall({ secrets }, async (request) => {
   const { roomName } = await authorise(uid, entryId);
   let connected;
   try {
-    connected = (await rooms().listParticipants(roomName)).filter(
+    const { ParticipantInfo_State } = await livekit();
+    connected = (await (await rooms()).listParticipants(roomName)).filter(
       (person) => person.state === ParticipantInfo_State.ACTIVE,
     );
   } catch (error) {

@@ -10,7 +10,7 @@ import { CallableRequest, HttpsError } from "firebase-functions/v2/https";
 
 initializeApp();
 // The app must use the same region (lib/services/queue_service.dart).
-setGlobalOptions({ region: "asia-southeast1", maxInstances: 5 });
+setGlobalOptions({ region: "asia-southeast1", maxInstances: 2 });
 
 export const db = getFirestore();
 // Every queue change reads and writes this document, so concurrent changes are
@@ -33,12 +33,14 @@ export function requireUid(request: CallableRequest): string {
   return request.auth.uid;
 }
 
+/** Checks the caller's role, in the transaction if there is one. */
 export async function requireRole(
-  tx: Transaction,
+  tx: Transaction | null,
   uid: string,
   ...roles: Role[]
 ): Promise<Role> {
-  const profile = await tx.get(db.collection("users").doc(uid));
+  const profileRef = db.collection("users").doc(uid);
+  const profile = await (tx ? tx.get(profileRef) : profileRef.get());
   const role = roles.find((allowed) => allowed === profile.get("role"));
   if (!role) {
     throw new HttpsError(

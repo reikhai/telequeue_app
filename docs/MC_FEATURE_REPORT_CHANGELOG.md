@@ -110,7 +110,7 @@ Patient: Download PDF
 
 ### 3.7 System UI implementation — ADD paragraph
 
-> Two certificate-related screens were added to the purple-themed mobile UI. The Doctor Sample MC Form is accessible only after a consultation reaches COMPLETED and includes a required Reason (Demo Only) text area, optional example dates, a visible disclaimer and an Issue Sample MC action. The Patient My Certificates screen lists only documents related to that patient and offers a View or Download PDF action. Unsupported, unavailable and unauthorised states are displayed without exposing certificate contents. The other doctor cards in the Doctor Listing remain disabled Coming Soon placeholders.
+> Two certificate-related screens were added to the blue-themed mobile UI. The Doctor Sample MC Form is accessible only after a consultation reaches COMPLETED and includes a required Reason (Demo Only) text area, optional example dates, a visible disclaimer and an Issue Sample MC action. The Patient My Certificates screen lists only documents related to that patient and offers a View or Download PDF action. Unsupported, unavailable and unauthorised states are displayed without exposing certificate contents. The other doctor cards in the Doctor Listing remain disabled Coming Soon placeholders.
 
 ### 3.8 Ethics / Limitations — ADD paragraph
 

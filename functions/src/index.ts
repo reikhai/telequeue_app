@@ -471,18 +471,30 @@ function changeStatus(
   );
 }
 
+const isDisconnected = (state: QueueState) =>
+  !state.isOnline && state.offlineReason === "DISCONNECTED";
+
 /**
  * The doctor's app calls this every 15 seconds while it is open. It ends an
  * offline status that came from losing contact.
+ *
+ * Only that needs a transaction. The usual report does without one, so it does
+ * not hold up queue changes.
  */
 export const doctorHeartbeat = onCall(async (request) => {
   const uid = requireUid(request);
+  await requireRole(null, uid, "DOCTOR");
+  // Saved before the status is read: a checkDoctorPresence at the same moment
+  // either sees this report, or its offline status is seen and ended below.
+  await presenceRef.set({ lastSeenAt: Timestamp.now() });
+  const current = parseState(await stateRef.get());
+  if (!isDisconnected(current)) return { isOnline: current.isOnline };
+
   return db.runTransaction(async (tx) => {
     const stateSnapshot = await tx.get(stateRef);
     const actorRole = await requireRole(tx, uid, "DOCTOR");
     const state = parseState(stateSnapshot);
-    tx.set(presenceRef, { lastSeenAt: Timestamp.now() });
-    const isBack = !state.isOnline && state.offlineReason === "DISCONNECTED";
+    const isBack = isDisconnected(state); // it may have changed since
     if (isBack) changeStatus(tx, state, { actorId: uid, actorRole }, true, "DISCONNECTED");
     return { isOnline: state.isOnline || isBack };
   }, TRANSACTION);
